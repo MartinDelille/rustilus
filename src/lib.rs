@@ -7,6 +7,7 @@ pub mod boat;
 pub mod buoy;
 pub mod buoyancy;
 pub mod camera;
+pub mod hud;
 pub mod noise;
 pub mod ocean;
 pub mod physics;
@@ -42,5 +43,6 @@ impl PluginGroup for VisualPlugins {
             .add(buoy::BuoyModelPlugin)
             .add(boat::model::BoatModelPlugin)
             .add(boat::sail::SailPlugin)
+            .add(hud::HudPlugin)
     }
 }
