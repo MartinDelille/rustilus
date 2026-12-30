@@ -6,6 +6,7 @@
 pub mod controls;
 pub mod dynamics;
 pub mod foil;
+pub mod model;
 pub mod tuning;
 
 use avian3d::prelude::*;

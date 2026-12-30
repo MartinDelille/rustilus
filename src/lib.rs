@@ -31,6 +31,8 @@ pub struct VisualPlugins;
 
 impl PluginGroup for VisualPlugins {
     fn build(self) -> PluginGroupBuilder {
-        PluginGroupBuilder::start::<Self>().add(buoy::BuoyModelPlugin)
+        PluginGroupBuilder::start::<Self>()
+            .add(buoy::BuoyModelPlugin)
+            .add(boat::model::BoatModelPlugin)
     }
 }
