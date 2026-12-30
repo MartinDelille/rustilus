@@ -36,6 +36,12 @@ const WAVE_DISTANCE: f32 = 150.0;
 /// Camera distance at which the grid has its original size.
 const REFERENCE_CAMERA_DISTANCE: f32 = 15.0;
 
+/// Largest distance at which the haze hides everything. The islands do not exist
+/// much farther away.
+pub const MAX_HAZE_DISTANCE: f32 = 1500.0;
+/// Distance at which the haze starts, relative to its end.
+const HAZE_START: f32 = 0.2;
+
 /// The layout matches `WaterSettings` in `water.wesl`.
 #[derive(Debug, Clone, Copy, ShaderType)]
 struct WaterSettings {
@@ -45,6 +51,8 @@ struct WaterSettings {
     shallow_color: Vec4,
     /// Center of the waves (x, z), wave distance, time.
     view: Vec4,
+    /// Distances from the camera at which the haze starts and ends.
+    haze: Vec4,
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
@@ -111,6 +119,7 @@ fn spawn(
                 deep_color: Color::srgb(0.03, 0.30, 0.42).to_linear().to_vec4(),
                 shallow_color: Color::srgb(0.0, 0.553, 0.651).to_linear().to_vec4(),
                 view: Vec4::ZERO,
+                haze: Vec4::ZERO,
             },
             sky: SkyColors::default(),
             ripples: images.add(ripples),
@@ -118,6 +127,18 @@ fn spawn(
         NoFrustumCulling,
         NotShadowCaster,
     ));
+}
+
+/// Size of the water grid, relative to its original size.
+fn grid_scale(camera: &OrbitCamera) -> f32 {
+    (camera.distance / REFERENCE_CAMERA_DISTANCE).max(1.0)
+}
+
+/// Distances from the camera at which the haze starts and ends. The water and
+/// the islands use the same values. The haze ends before the edge of the grid.
+pub fn haze_range(camera: &OrbitCamera) -> (f32, f32) {
+    let end = (HALF_SIZE * grid_scale(camera)).min(MAX_HAZE_DISTANCE);
+    (end * HAZE_START, end)
 }
 
 /// Moves the grid under the boat and grows it when the camera is far away.
@@ -129,7 +150,7 @@ fn follow_boat(
     mut materials: ResMut<Assets<WaterMaterial>>,
 ) {
     let (mut transform, material) = ocean.into_inner();
-    let scale = (camera.distance / REFERENCE_CAMERA_DISTANCE).max(1.0);
+    let scale = grid_scale(&camera);
     transform.translation = boat.translation.with_y(0.0);
     transform.scale = Vec3::new(scale, 1.0, scale);
 
@@ -144,6 +165,8 @@ fn follow_boat(
             WAVE_DISTANCE * scale,
             time,
         );
+        let (start, end) = haze_range(&camera);
+        material.settings.haze = Vec4::new(start, end, 0.0, 0.0);
     }
 }
 

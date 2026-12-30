@@ -66,7 +66,7 @@ fn add_model(
         ),
         (
             dark.clone(),
-            Cuboid::new(1.2, 1.4, 0.12).into(),
+            Cuboid::from_size(tuning.keel_size).into(),
             Transform::from_translation(tuning.keel_position),
         ),
     ];

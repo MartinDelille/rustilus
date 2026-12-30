@@ -31,6 +31,8 @@ pub struct BoatTuning {
 
     pub keel: Foil,
     pub keel_position: Vec3,
+    /// Length, height and width of the keel, in meters.
+    pub keel_size: Vec3,
     pub rudder: Foil,
     pub rudder_position: Vec3,
 
@@ -73,6 +75,7 @@ impl Default for BoatTuning {
                 max_drag: 1.5,
             },
             keel_position: Vec3::new(-0.3, -1.1, 0.0),
+            keel_size: Vec3::new(1.2, 1.4, 0.12),
             rudder: Foil {
                 density: 1025.0,
                 area: 0.2,

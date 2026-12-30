@@ -9,6 +9,7 @@ pub mod buoyancy;
 pub mod camera;
 pub mod compass;
 pub mod hud;
+pub mod island;
 pub mod noise;
 pub mod ocean;
 pub mod physics;
@@ -28,6 +29,7 @@ impl PluginGroup for SimulationPlugins {
             .add(wind::WindPlugin)
             .add(buoyancy::BuoyancyPlugin)
             .add(buoy::BuoyPlugin)
+            .add(island::IslandPlugin)
             .add(boat::BoatPlugin)
     }
 }
@@ -43,6 +45,7 @@ impl PluginGroup for VisualPlugins {
             .add(camera::OrbitCameraPlugin)
             .add(compass::CompassPlugin)
             .add(buoy::BuoyModelPlugin)
+            .add(island::IslandModelPlugin)
             .add(boat::model::BoatModelPlugin)
             .add(boat::sail::SailPlugin)
             .add(hud::HudPlugin)

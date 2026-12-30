@@ -21,6 +21,8 @@ struct WaterSettings {
     shallow_color: vec4<f32>,
     // Center of the waves (x, z), wave distance, time.
     view: vec4<f32>,
+    // Distances from the camera at which the haze starts and ends.
+    haze: vec4<f32>,
 }
 
 @group(3) @binding(0) var<uniform> settings: WaterSettings;
@@ -116,7 +118,7 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
     var color = mix(body, sky_gradient(sky, R), fresnel) + glitter;
 
     // The water blends into the sky at the horizon.
-    let haze = smoothstep(0.2, 1.0, camera_distance / (settings.view.z * 4.0));
+    let haze = smoothstep(settings.haze.x, settings.haze.y, camera_distance);
     color = mix(color, sky.horizon.rgb, haze);
     return vec4<f32>(color, 1.0);
 }

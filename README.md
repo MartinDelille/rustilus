@@ -63,6 +63,7 @@ The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 | `src/boat/` | Controls, forces, shapes and sail cloth of the boat |
 | `src/boat/tuning.rs` | All the numbers that decide how the boat sails |
 | `src/buoy.rs`, `src/wind.rs` | Anchored buoy, wind |
+| `src/island.rs` | Generated islands: positions, terrain, collider and model |
 | `src/ocean.rs`, `src/sky.rs` | Water surface, sky and sun |
 | `src/camera.rs`, `src/hud.rs` | Orbit camera, text panel and force arrows |
 | `src/compass.rs` | Ball compass |

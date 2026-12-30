@@ -8,6 +8,7 @@ use rustilus::{
     SimulationPlugins,
     boat::{Boat, controls::Helm},
     buoy::{Anchor, Buoy},
+    island::{self, Island},
     physics::STEPS_PER_SECOND,
     wind::Wind,
 };
@@ -158,4 +159,106 @@ fn the_buoy_stays_near_its_anchor() {
         assert!(position.0.y.abs() < 3.0, "height of {}", position.0.y);
         assert!((rotation.0 * Vec3::Y).y > 0.7, "the buoy fell over");
     }
+}
+
+fn island_positions(simulation: &mut Simulation) -> Vec<Vec2> {
+    let world = simulation.0.world_mut();
+    let mut islands = world.query_filtered::<&Transform, With<Island>>();
+    islands.iter(world).map(|t| t.translation.xz()).collect()
+}
+
+fn move_boat(simulation: &mut Simulation, point: Vec2) {
+    let world = simulation.0.world_mut();
+    let mut boats = world.query_filtered::<&mut Position, With<Boat>>();
+    boats.single_mut(world).unwrap().0 = Vec3::new(point.x, 0.0, point.y);
+}
+
+/// Height of the land below the boat.
+fn ground_below(simulation: &mut Simulation) -> f32 {
+    let point = simulation.boat().position.xz();
+    let world = simulation.0.world_mut();
+    let mut islands = world.query::<(&Island, &Transform)>();
+    island::ground_height(islands.iter(world), point).unwrap_or(f32::MIN)
+}
+
+#[test]
+fn islands_exist_only_around_the_boat() {
+    let mut simulation = Simulation::new(wind(0.0, 0.0));
+    simulation.run(0.1);
+    let first = island_positions(&mut simulation);
+    assert!((40..90).contains(&first.len()), "{} islands", first.len());
+
+    let far = Vec2::new(5000.0, 0.0);
+    move_boat(&mut simulation, far);
+    simulation.run(0.1);
+    let second = island_positions(&mut simulation);
+    assert!(second.len() >= 40);
+    for island in &second {
+        assert!(!first.contains(island));
+        assert!(island.distance(far) < island::UNLOAD_DISTANCE);
+    }
+
+    // The same islands come back.
+    move_boat(&mut simulation, Vec2::ZERO);
+    simulation.run(0.1);
+    let mut third = island_positions(&mut simulation);
+    let mut first = first;
+    for islands in [&mut first, &mut third] {
+        islands.sort_by(|a, b| a.x.total_cmp(&b.x));
+    }
+    assert_eq!(first, third);
+}
+
+#[test]
+fn a_shore_stops_the_boat_until_the_wind_turns() {
+    // The wind blows toward +Z, from the side of the boat.
+    let mut simulation = Simulation::new(wind(0.0, 6.0));
+    simulation.run(0.1);
+    let island = island_positions(&mut simulation)
+        .into_iter()
+        .min_by(|a, b| a.length().total_cmp(&b.length()))
+        .unwrap();
+
+    // Start in deep water with the bow (+X) toward the island.
+    let mut start = island;
+    move_boat(&mut simulation, start);
+    while ground_below(&mut simulation) > -6.0 {
+        start.x -= 1.0;
+        move_boat(&mut simulation, start);
+    }
+
+    let world = simulation.0.world_mut();
+    let boat = world
+        .query_filtered::<Entity, With<Boat>>()
+        .single(world)
+        .unwrap();
+    world.entity_mut(boat).insert(CollidingEntities::default());
+
+    let mut touches = 0;
+    for _ in 0..600 {
+        simulation.run(0.1);
+        let boat = simulation.boat();
+        let ground = ground_below(&mut simulation);
+        let world = simulation.0.world_mut();
+        let contacts = world.query::<&CollidingEntities>().single(world).unwrap();
+        touches += i32::from(!contacts.is_empty());
+        assert!(boat.position.y > ground - 0.5, "the boat is in the ground");
+        assert!(ground < 2.5, "the boat climbed to {ground} m");
+        assert!(boat.position.is_finite());
+    }
+    assert!(touches > 0, "the boat did not reach the shore");
+
+    let grounded = simulation.boat().position.xz().distance(island);
+    // Blow from the island toward the boat.
+    let away = simulation.boat().position.xz() - island;
+    *simulation.0.world_mut().resource_mut::<Wind>() = Wind {
+        angle: away.x.atan2(away.y),
+        speed: 6.0,
+    };
+    simulation.run(60.0);
+    let distance = simulation.boat().position.xz().distance(island);
+    assert!(
+        distance > grounded + 10.0,
+        "{grounded} m, then {distance} m"
+    );
 }

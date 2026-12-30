@@ -34,6 +34,13 @@ pub struct SkyColors {
     sun_direction: Vec4,
 }
 
+impl SkyColors {
+    /// Color of the sky at the horizon, where far objects disappear.
+    pub fn horizon(&self) -> Color {
+        LinearRgba::from_vec4(self.horizon).into()
+    }
+}
+
 impl Default for SkyColors {
     fn default() -> Self {
         let rgb = |r, g, b| Color::srgb(r, g, b).to_linear().to_vec3();

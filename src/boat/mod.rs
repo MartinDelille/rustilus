@@ -46,6 +46,7 @@ impl Plugin for BoatPlugin {
 
 fn spawn(mut commands: Commands, tuning: Res<BoatTuning>) {
     let hull = tuning.hull_size;
+    let keel = tuning.keel_size;
     let probes = [-0.4, 0.0, 0.4]
         .into_iter()
         .flat_map(|x| [-0.4, 0.0, 0.4].map(|z| hull * Vec3::new(x, -0.5, z)))
@@ -55,7 +56,19 @@ fn spawn(mut commands: Commands, tuning: Res<BoatTuning>) {
         Boat,
         Transform::default(),
         RigidBody::Dynamic,
-        Collider::cuboid(hull.x, hull.y, hull.z),
+        // The keel touches the ground before the hull does.
+        Collider::compound(vec![
+            (
+                Vec3::ZERO,
+                Quat::IDENTITY,
+                Collider::cuboid(hull.x, hull.y, hull.z),
+            ),
+            (
+                tuning.keel_position,
+                Quat::IDENTITY,
+                Collider::cuboid(keel.x, keel.y, keel.z),
+            ),
+        ]),
         Mass(tuning.mass),
         CenterOfMass(tuning.center_of_mass),
         AngularInertia::new(tuning.inertia),

@@ -7,13 +7,19 @@ use bevy::{
     transform::TransformSystems,
 };
 
-use crate::{boat::Boat, waves};
+use crate::{
+    boat::Boat,
+    island::{self, Island},
+    ocean,
+    sky::SkyColors,
+    waves,
+};
 
 const RADIANS_PER_PIXEL: f32 = std::f32::consts::PI / 900.0;
 const ZOOM_PER_LINE: f32 = 0.1;
 const PIXELS_PER_LINE: f32 = 40.0;
 const DISTANCE_RANGE: (f32, f32) = (8.0, 120.0);
-/// Smallest height of the camera above the water, in meters.
+/// Smallest height of the camera above the water and the land, in meters.
 const CLEARANCE: f32 = 1.5;
 /// Keeps the camera above the boat and below the vertical.
 const PITCH_RANGE: (f32, f32) = (-1.5, -0.08);
@@ -73,6 +79,11 @@ fn spawn(mut commands: Commands) {
             far: 10_000.0,
             ..default()
         }),
+        // The water shader has its own haze with the same color.
+        DistanceFog {
+            color: SkyColors::default().horizon(),
+            ..default()
+        },
         orbit.transform(),
         orbit,
     ));
@@ -102,16 +113,22 @@ fn orbit(
 pub(crate) fn follow_boat(
     time: Res<Time>,
     water_time: Res<Time<Fixed>>,
-    camera: Single<(&mut OrbitCamera, &mut Transform)>,
+    camera: Single<(&mut OrbitCamera, &mut Transform, &mut DistanceFog)>,
     boat: Single<&Transform, (With<Boat>, Without<OrbitCamera>)>,
+    islands: Query<(&Island, &Transform), Without<OrbitCamera>>,
 ) {
-    let (mut orbit, mut transform) = camera.into_inner();
+    let (mut orbit, mut transform, mut fog) = camera.into_inner();
+    let (start, end) = ocean::haze_range(&orbit);
+    fog.falloff = FogFalloff::Linear { start, end };
+
     let catch_up = 1.0 - (-FOLLOW_SPEED * time.delta_secs()).exp();
     orbit.focus = orbit.focus.lerp(boat.translation, catch_up);
     *transform = orbit.transform();
 
-    // A wave can be higher than the camera.
-    let surface = waves::height(transform.translation.xz(), water_time.elapsed_secs());
+    // A wave or a hill can be higher than the camera.
+    let point = transform.translation.xz();
+    let water = waves::height(point, water_time.elapsed_secs());
+    let surface = island::ground_height(islands, point).map_or(water, |land| land.max(water));
     transform.translation.y = transform.translation.y.max(surface + CLEARANCE);
     transform.look_at(orbit.focus, Vec3::Y);
 }
