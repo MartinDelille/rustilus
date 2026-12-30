@@ -19,6 +19,7 @@ use crate::{
     boat::Boat,
     camera::OrbitCamera,
     noise::TileableNoise,
+    sea_bed::SeaBedMap,
     sky::SkyColors,
     waves::{WAVES, Wave},
 };
@@ -49,6 +50,8 @@ pub struct WaveSettings {
     waves: [Vec4; 3],
     /// Center of the waves (x, z), wave distance, time.
     view: Vec4,
+    /// See [`SeaBedMap::settings`].
+    sea_bed: Vec4,
 }
 
 impl Default for WaveSettings {
@@ -61,6 +64,7 @@ impl Default for WaveSettings {
             waves: WAVES.map(wave_to_vec4),
             // The wave distance cannot be 0.
             view: Vec4::Z,
+            sea_bed: Vec4::ONE,
         }
     }
 }
@@ -70,6 +74,10 @@ impl Default for WaveSettings {
 struct WaterSettings {
     deep_color: Vec4,
     shallow_color: Vec4,
+    /// Color of the water above the sand near the shore.
+    lagoon_color: Vec4,
+    /// Color of the sand under the water.
+    sand_color: Vec4,
     /// Distances from the camera at which the haze starts and ends.
     haze: Vec4,
 }
@@ -85,6 +93,9 @@ struct WaterMaterial {
     ripples: Handle<Image>,
     #[uniform(4)]
     waves: WaveSettings,
+    #[texture(5)]
+    #[sampler(6)]
+    sea_bed: Handle<Image>,
 }
 
 impl Material for WaterMaterial {
@@ -131,6 +142,7 @@ fn spawn(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<WaterMaterial>>,
     mut images: ResMut<Assets<Image>>,
+    sea_bed: Res<SeaBedMap>,
 ) {
     let ripples = TileableNoise::new(&ripple_noise(), 256).to_normal_map(12.0);
     commands.spawn((
@@ -141,11 +153,14 @@ fn spawn(
             settings: WaterSettings {
                 deep_color: Color::srgb(0.03, 0.30, 0.42).to_linear().to_vec4(),
                 shallow_color: Color::srgb(0.0, 0.553, 0.651).to_linear().to_vec4(),
+                lagoon_color: Color::srgb(0.18, 0.78, 0.74).to_linear().to_vec4(),
+                sand_color: Color::srgb(0.72, 0.70, 0.52).to_linear().to_vec4(),
                 haze: Vec4::ZERO,
             },
             sky: SkyColors::default(),
             ripples: images.add(ripples),
             waves: WaveSettings::default(),
+            sea_bed: sea_bed.image.clone(),
         })),
         NoFrustumCulling,
         NotShadowCaster,
@@ -169,6 +184,7 @@ pub(crate) fn update_waves(
     time: Res<Time<Fixed>>,
     camera: Single<&OrbitCamera>,
     boat: Single<&Transform, With<Boat>>,
+    sea_bed: Res<SeaBedMap>,
     mut waves: ResMut<WaveSettings>,
 ) {
     // The physics engine shows bodies between their two last steps, so the water
@@ -180,6 +196,7 @@ pub(crate) fn update_waves(
         WAVE_DISTANCE * grid_scale(&camera),
         time,
     );
+    waves.sea_bed = sea_bed.settings();
 }
 
 /// Moves the grid under the boat and grows it when the camera is far away.

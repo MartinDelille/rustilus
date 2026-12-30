@@ -44,7 +44,7 @@ const COAST_NOISE: f32 = 0.2;
 const HILL_NOISE: f32 = 0.25;
 /// Height of the sea bed around the islands. The keel does not reach it, even
 /// between two waves.
-const SEA_BED: f32 = -8.0;
+pub const SEA_BED: f32 = -8.0;
 /// Heights between which the ground becomes a beach or a cliff.
 const SHORE: (f32, f32) = (-2.0, 3.0);
 /// Slope of the ground there, relative to the slope without them.
@@ -120,6 +120,15 @@ impl Archipelago {
             radius,
             noise_seed,
         }
+    }
+
+    /// Creates the islands closer to `point` (x, z) than `distance`, with their
+    /// positions.
+    #[cfg(test)]
+    pub fn islands_near(&self, point: Vec2, distance: f32) -> Vec<(Island, Vec2)> {
+        self.sites_near(point, distance)
+            .map(|(cell, site)| (Island::new(cell, site), site.center))
+            .collect()
     }
 
     /// Cells with an island closer to `point` (x, z) than `distance`.
@@ -200,6 +209,11 @@ impl Island {
             size,
             heights,
         }
+    }
+
+    /// Length of the side of the terrain, in meters.
+    pub fn size(&self) -> f32 {
+        self.size
     }
 
     /// Number of terrain cells along each side.

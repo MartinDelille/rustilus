@@ -13,6 +13,7 @@ pub mod island;
 pub mod noise;
 pub mod ocean;
 pub mod physics;
+pub mod sea_bed;
 pub mod sky;
 pub mod waves;
 pub mod wind;
@@ -41,6 +42,7 @@ impl PluginGroup for VisualPlugins {
     fn build(self) -> PluginGroupBuilder {
         PluginGroupBuilder::start::<Self>()
             .add(sky::SkyPlugin)
+            .add(sea_bed::SeaBedPlugin)
             .add(ocean::OceanPlugin)
             .add(camera::OrbitCameraPlugin)
             .add(compass::CompassPlugin)

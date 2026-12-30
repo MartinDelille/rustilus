@@ -51,6 +51,7 @@ The simulation runs in `FixedUpdate` at 60 steps per second, in the order of `Si
 - The search in `waves::rest_position` needs the sum of the wave steepness values to stay below 0.5.
 - The layouts of `SkyColors`, `WaveSettings` and `WaterSettings` in Rust must match the structs in `sky_color.wesl`, `waves.wesl` and `water.wesl`.
 - `ocean::haze_range` gives the haze distances to the water shader and to the `DistanceFog` of the camera. The haze must end before `island::LOAD_DISTANCE`, or islands appear suddenly.
+- `SEA_BED` has the same value in `island.rs` and `waves.wesl`.
 - `Island::height`, `Island::triangles` and the Avian heightfield split each terrain cell along the same diagonal. The outer index of `heights` is X.
 - `ocean::update_waves` gives the water a time that is one step late, because Avian interpolates the visible bodies between their two last steps.
 

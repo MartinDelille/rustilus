@@ -3,6 +3,8 @@
 const TAU = 6.283185307;
 const GRAVITY = 9.81;
 const SEARCH_STEPS = 4;
+// Same value as in `island.rs`.
+const SEA_BED = -8.0;
 
 // The final color on the screen, without light or shadow. Otherwise the foam is
 // gray on the side of an island that the sun does not reach.
@@ -13,6 +15,8 @@ struct WaveSettings {
     waves: array<vec4<f32>, 3>,
     // Center of the waves (x, z), wave distance, time.
     view: vec4<f32>,
+    // Map of the sea bed: center (x, z), length of the side, highest value.
+    sea_bed: vec4<f32>,
 }
 
 struct Surface {
@@ -58,6 +62,15 @@ fn water_height(settings: WaveSettings, point: vec2<f32>, time: f32) -> f32 {
         rest = point - wave_surface(settings, rest, time, 0.0).offset.xz;
     }
     return wave_surface(settings, rest, time, 0.0).offset.y;
+}
+
+// Height of the ground at `point` (x, z). The islands disappear smoothly at the
+// edge of the map.
+fn ground_height(settings: WaveSettings, map: texture_2d<f32>, map_sampler: sampler, point: vec2<f32>) -> f32 {
+    let position = (point - settings.sea_bed.xy) / settings.sea_bed.z;
+    let value = textureSampleLevel(map, map_sampler, position + 0.5, 0.0).r;
+    let edge = max(abs(position.x), abs(position.y));
+    return mix(SEA_BED, settings.sea_bed.w, value * (1.0 - smoothstep(0.35, 0.42, edge)));
 }
 
 fn random(cell: vec2<f32>) -> f32 {
