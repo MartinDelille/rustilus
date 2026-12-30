@@ -4,6 +4,7 @@
 //! can run the simulation without a window.
 
 pub mod physics;
+pub mod waves;
 
 use bevy::{app::PluginGroupBuilder, prelude::*};
 
