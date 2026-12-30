@@ -23,6 +23,12 @@ const POSITION: Vec3 = Vec3::new(0.0, -0.205, -0.5);
 /// so that the scale stays visible.
 const STEEPEST_VIEW: f32 = -0.4;
 
+/// A small lamp shades the ball, also when the sun is behind it. Its short
+/// range keeps the light away from the boat and the water.
+const LAMP_OFFSET: Vec3 = Vec3::new(-0.2, 0.28, 0.25);
+const LAMP_INTENSITY: f32 = 5_500.0;
+const LAMP_RANGE: f32 = 1.0;
+
 /// Part of a camera turn that drags the ball along.
 const DRAG: f32 = 0.25;
 /// Pull toward north, per second squared.
@@ -89,15 +95,18 @@ fn attach(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let unlit = |material: StandardMaterial| StandardMaterial {
-        unlit: true,
-        ..material
-    };
     commands.spawn((
         Name::new("Compass"),
         Compass::default(),
         Mesh3d(meshes.add(Sphere::new(RADIUS).mesh().uv(64, 32))),
-        MeshMaterial3d(materials.add(unlit(assets.load(TEXTURE).into()))),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color_texture: Some(assets.load(TEXTURE)),
+            // A dim highlight, so that the sun cannot hide the numbers.
+            base_color: Color::srgb(0.85, 0.85, 0.85),
+            perceptual_roughness: 0.4,
+            reflectance: 0.2,
+            ..default()
+        })),
         Transform::from_translation(POSITION),
         (NotShadowCaster, NotShadowReceiver),
         ChildOf(camera.entity),
@@ -105,10 +114,24 @@ fn attach(
     commands.spawn((
         Name::new("Compass mark"),
         Mesh3d(meshes.add(Cuboid::new(0.0025, 0.022, 0.0025))),
-        MeshMaterial3d(materials.add(unlit(Color::srgb(1.0, 0.85, 0.1).into()))),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::srgb(1.0, 0.85, 0.1),
+            unlit: true,
+            ..default()
+        })),
         // In front of the ball, just below the scale.
         Transform::from_translation(POSITION + Vec3::new(0.0, -0.014, RADIUS * 1.02)),
         (NotShadowCaster, NotShadowReceiver),
+        ChildOf(camera.entity),
+    ));
+    commands.spawn((
+        Name::new("Compass lamp"),
+        PointLight {
+            intensity: LAMP_INTENSITY,
+            range: LAMP_RANGE,
+            ..default()
+        },
+        Transform::from_translation(POSITION + LAMP_OFFSET),
         ChildOf(camera.entity),
     ));
 }
