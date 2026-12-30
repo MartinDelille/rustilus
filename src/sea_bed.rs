@@ -1,4 +1,5 @@
-//! A texture with the height of the ground around the boat, for the shaders.
+//! A texture with the height of the ground around the boat or the free camera,
+//! for the shaders.
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -9,6 +10,7 @@ use bevy::{
 
 use crate::{
     boat::Boat,
+    camera::OrbitCamera,
     island::{Island, SEA_BED},
     ocean,
 };
@@ -21,7 +23,7 @@ const PIXEL_SIZE: f32 = 2.0;
 const SIZE: f32 = PIXELS as f32 * PIXEL_SIZE;
 /// Height of the highest value in the map. The lowest value is [`SEA_BED`].
 const TOP: f32 = 4.0;
-/// The boat moves this far from the center before the map follows it.
+/// The boat or the camera moves this far from the center before the map follows it.
 const UPDATE_DISTANCE: f32 = 100.0;
 
 /// The map is a square around `center`. Outside of it, the shaders use the
@@ -61,21 +63,22 @@ impl Plugin for SeaBedPlugin {
 
 fn update_map(
     boat: Single<&Transform, With<Boat>>,
+    camera: Single<&OrbitCamera>,
     islands: Query<&Island>,
     new_islands: Query<&Island, Added<Island>>,
     mut map: ResMut<SeaBedMap>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    let boat = boat.translation.xz();
+    let center = camera.detail_center(boat.translation).xz();
     // Most new islands are too far away to be on the map.
     let is_new = new_islands
         .iter()
         .any(|island| island.center().distance(map.center) < SIZE);
-    if !is_new && boat.distance(map.center) < UPDATE_DISTANCE {
+    if !is_new && center.distance(map.center) < UPDATE_DISTANCE {
         return;
     }
     // Whole pixels, so that the shores do not change when the map moves.
-    map.center = (boat / PIXEL_SIZE).round() * PIXEL_SIZE;
+    map.center = (center / PIXEL_SIZE).round() * PIXEL_SIZE;
 
     let pixels = draw(islands.iter(), map.center);
     if images.insert(&map.image, image(pixels)).is_err() {

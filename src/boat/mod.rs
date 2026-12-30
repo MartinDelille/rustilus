@@ -13,13 +13,13 @@ pub mod tuning;
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
-use crate::{buoyancy::FloatProbes, physics::SimulationSet};
+use crate::{buoyancy::FloatProbes, island::IslandLoader, physics::SimulationSet};
 use controls::Helm;
 use dynamics::{BoatForces, Boom};
 use tuning::BoatTuning;
 
 #[derive(Component)]
-#[require(Helm, Boom, BoatForces)]
+#[require(Helm, Boom, BoatForces, IslandLoader)]
 pub struct Boat;
 
 pub struct BoatPlugin;

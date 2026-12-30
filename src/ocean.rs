@@ -1,7 +1,8 @@
 //! The water surface.
 //!
-//! One grid follows the boat. Its cells are small near the boat and large near
-//! the horizon. The vertex shader moves the grid with the waves.
+//! One grid follows the boat or the free camera. Its cells are small near the
+//! center and large near the horizon. The vertex shader moves the grid with the
+//! waves.
 
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
@@ -169,7 +170,7 @@ fn spawn(
 
 /// Size of the water grid, relative to its original size.
 fn grid_scale(camera: &OrbitCamera) -> f32 {
-    (camera.distance / REFERENCE_CAMERA_DISTANCE).max(1.0)
+    (camera.view_distance() / REFERENCE_CAMERA_DISTANCE).max(1.0)
 }
 
 /// Distances from the camera at which the haze starts and ends. The water and
@@ -190,16 +191,17 @@ pub(crate) fn update_waves(
     // The physics engine shows bodies between their two last steps, so the water
     // must use the same delay.
     let time = time.elapsed_secs() - time.timestep().as_secs_f32() + time.overstep().as_secs_f32();
+    let center = camera.detail_center(boat.translation);
     waves.view = Vec4::new(
-        boat.translation.x,
-        boat.translation.z,
+        center.x,
+        center.z,
         WAVE_DISTANCE * grid_scale(&camera),
         time,
     );
     waves.sea_bed = sea_bed.settings();
 }
 
-/// Moves the grid under the boat and grows it when the camera is far away.
+/// Moves the grid under the boat, or under the free camera, and grows it when the camera is far away.
 fn follow_boat(
     camera: Single<&OrbitCamera>,
     boat: Single<&Transform, With<Boat>>,
@@ -209,7 +211,7 @@ fn follow_boat(
 ) {
     let (mut transform, material) = ocean.into_inner();
     let scale = grid_scale(&camera);
-    transform.translation = boat.translation.with_y(0.0);
+    transform.translation = camera.detail_center(boat.translation).with_y(0.0);
     transform.scale = Vec3::new(scale, 1.0, scale);
 
     if let Some(mut material) = materials.get_mut(&material.0) {

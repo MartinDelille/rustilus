@@ -2,7 +2,7 @@
 //!
 //! The world is a grid of large cells with one island in each. A seed decides
 //! the shape and the position of every island, so an island is always the same
-//! when the boat comes back. Only the islands near the boat exist.
+//! when the boat comes back. Only the islands near the boat and the camera exist.
 
 use avian3d::prelude::*;
 use bevy::{
@@ -18,7 +18,6 @@ use bevy::{
 use fastnoise_lite::{FastNoiseLite, FractalType, NoiseType};
 
 use crate::{
-    boat::Boat,
     ocean::{self, WaveSettings},
     physics::SimulationSet,
     sea_bed::SeaBedMap,
@@ -63,12 +62,12 @@ const MIN_TERRAIN_CELLS: usize = 24;
 /// Low, so that a grounded boat can slide back into the water.
 const GROUND_FRICTION: f32 = 0.1;
 
-/// Islands appear at this distance from the boat. The haze hides them there,
+/// Islands appear at this distance from the boat or the camera. The haze hides them there,
 /// see [`MAX_HAZE_DISTANCE`](crate::ocean::MAX_HAZE_DISTANCE).
 pub const LOAD_DISTANCE: f32 = 1900.0;
-/// Islands disappear at this distance from the boat.
+/// Islands disappear at this distance from the boat and the camera.
 pub const UNLOAD_DISTANCE: f32 = 2100.0;
-/// The boat moves this far before the game looks for new islands.
+/// The boat or the camera moves this far before the game looks for new islands.
 const UPDATE_DISTANCE: f32 = 50.0;
 
 /// Decides where the islands are and what they look like.
@@ -316,30 +315,58 @@ impl Plugin for IslandPlugin {
     }
 }
 
-/// Adds the islands that come near the boat and removes those far behind it.
+/// The game keeps the islands around the entities with this component: the boat
+/// and the camera.
+#[derive(Component, Debug, Default)]
+pub struct IslandLoader {
+    last_update: Option<Vec2>,
+}
+
+impl IslandLoader {
+    /// Returns true if `position` is new or far from the last update.
+    fn update(&mut self, position: Vec2) -> bool {
+        let is_near = |last: Vec2| last.distance(position) < UPDATE_DISTANCE;
+        if self.last_update.is_some_and(is_near) {
+            return false;
+        }
+        self.last_update = Some(position);
+        true
+    }
+}
+
+/// Adds the islands that come near a loader and removes those far from all of
+/// them.
 fn update_islands(
     mut commands: Commands,
     archipelago: Res<Archipelago>,
-    boat: Single<&Position, With<Boat>>,
+    mut loaders: Query<(&Transform, &mut IslandLoader)>,
     islands: Query<(Entity, &Island)>,
-    mut last_update: Local<Option<Vec2>>,
 ) {
-    let boat = boat.xz();
-    if last_update.is_some_and(|last| last.distance(boat) < UPDATE_DISTANCE) {
+    let mut has_moved = false;
+    let mut positions = Vec::new();
+    for (transform, mut loader) in &mut loaders {
+        let position = transform.translation.xz();
+        has_moved |= loader.update(position);
+        positions.push(position);
+    }
+    if !has_moved {
         return;
     }
-    *last_update = Some(boat);
 
     let mut loaded = HashSet::new();
     for (entity, island) in &islands {
-        if island.center.distance(boat) > UNLOAD_DISTANCE {
+        let is_far = |position: &Vec2| island.center.distance(*position) > UNLOAD_DISTANCE;
+        if positions.iter().all(is_far) {
             commands.entity(entity).despawn();
         } else {
             loaded.insert(island.cell);
         }
     }
-    for (cell, site) in archipelago.sites_near(boat, LOAD_DISTANCE) {
-        if loaded.contains(&cell) {
+    let sites = positions
+        .iter()
+        .flat_map(|position| archipelago.sites_near(*position, LOAD_DISTANCE));
+    for (cell, site) in sites {
+        if !loaded.insert(cell) {
             continue;
         }
         let island = Island::new(cell, site);

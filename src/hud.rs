@@ -27,6 +27,9 @@ Left / Right  tiller
 Up / Down     sheet
 Q / E         turn the wind
 Mouse         camera
+F             free camera
+W A S D       move the free camera
+Shift         faster
 F1            force arrows
 R             restart";
 /// A web page cannot close itself.

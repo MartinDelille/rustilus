@@ -14,11 +14,13 @@ cargo run --release
 
 | Input | Action |
 |---|---|
-| Left / Right, or A / D | Move the tiller. The bow turns to the opposite side. |
-| Up / Down, or W / S | Ease the sheet, or pull it in |
+| Left / Right | Move the tiller. The bow turns to the opposite side. |
+| Up / Down | Ease the sheet, or pull it in |
 | Q / E | Turn the wind |
 | Left mouse button and drag | Turn the camera |
 | Mouse wheel | Zoom |
+| F | Free the camera, or bring it back to the boat |
+| W / A / S / D | Move the free camera in the direction of the view. Hold Shift to go faster. |
 | F1 | Show or hide the force arrows |
 | R | Put the boat back at its start |
 | Escape | Quit the game (not on the web) |
@@ -67,7 +69,7 @@ The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 | `src/island.rs` | Generated islands: positions, terrain, collider and model |
 | `src/sea_bed.rs` | Texture with the height of the ground around the boat, for the water shader |
 | `src/ocean.rs`, `src/sky.rs` | Water surface, sky and sun |
-| `src/camera.rs`, `src/hud.rs` | Orbit camera, text panel and force arrows |
+| `src/camera.rs`, `src/hud.rs` | Orbit camera and free camera, text panel and force arrows |
 | `src/compass.rs` | Ball compass |
 | `src/shaders/` | Water and sky shaders, stored inside the program |
 

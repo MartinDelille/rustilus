@@ -42,17 +42,10 @@ impl Helm {
 /// Left and Right move the tiller, so the bow turns to the opposite side.
 /// Up eases the sheet and Down pulls it in.
 pub fn steer(keys: Res<ButtonInput<KeyCode>>, time: Res<Time>, mut helms: Query<&mut Helm>) {
-    let axis = |positive: [KeyCode; 2], negative: [KeyCode; 2]| {
-        f32::from(keys.any_pressed(positive) as i8 - keys.any_pressed(negative) as i8)
-    };
-    let rudder = axis(
-        [KeyCode::ArrowLeft, KeyCode::KeyA],
-        [KeyCode::ArrowRight, KeyCode::KeyD],
-    );
-    let sheet = axis(
-        [KeyCode::ArrowUp, KeyCode::KeyW],
-        [KeyCode::ArrowDown, KeyCode::KeyS],
-    );
+    let axis =
+        |positive, negative| f32::from(keys.pressed(positive) as i8 - keys.pressed(negative) as i8);
+    let rudder = axis(KeyCode::ArrowLeft, KeyCode::ArrowRight);
+    let sheet = axis(KeyCode::ArrowUp, KeyCode::ArrowDown);
     for mut helm in &mut helms {
         helm.adjust(rudder, sheet, time.delta_secs());
     }
