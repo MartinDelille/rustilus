@@ -24,7 +24,8 @@ cargo test --locked
 
 ## Commits
 
-- Commit only when the user asks. Put unrelated changes in separate commits.
+- Commit after each modification, without waiting for the user to ask. Run the static checks first. Push only when the user asks.
+- Put unrelated changes in separate commits, and do not include changes that the user made for another purpose.
 - Start the title with an imperative verb and a capital letter, without a prefix such as `feat:` and without a final period. Keep it near 50 characters.
 - After an empty line, write one or two short paragraphs, wrapped at 72 characters. Say what changes for the player or the developer, and why. Do not list the files or repeat the diff.
 - Use plain English, simple tenses and no bullet lists.
