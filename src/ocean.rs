@@ -22,6 +22,7 @@ use crate::{
     noise::TileableNoise,
     sea_bed::SeaBedMap,
     sky::SkyColors,
+    wake::WakeSettings,
     waves::{WAVES, Wave},
 };
 
@@ -97,6 +98,8 @@ struct WaterMaterial {
     #[texture(5)]
     #[sampler(6)]
     sea_bed: Handle<Image>,
+    #[uniform(7)]
+    wake: WakeSettings,
 }
 
 impl Material for WaterMaterial {
@@ -162,6 +165,7 @@ fn spawn(
             ripples: images.add(ripples),
             waves: WaveSettings::default(),
             sea_bed: sea_bed.image.clone(),
+            wake: WakeSettings::default(),
         })),
         NoFrustumCulling,
         NotShadowCaster,
@@ -207,6 +211,7 @@ fn follow_boat(
     boat: Single<&Transform, With<Boat>>,
     ocean: Single<(&mut Transform, &MeshMaterial3d<WaterMaterial>), (With<Ocean>, Without<Boat>)>,
     waves: Res<WaveSettings>,
+    wake: Res<WakeSettings>,
     mut materials: ResMut<Assets<WaterMaterial>>,
 ) {
     let (mut transform, material) = ocean.into_inner();
@@ -218,6 +223,7 @@ fn follow_boat(
         let (start, end) = haze_range(&camera);
         material.settings.haze = Vec4::new(start, end, 0.0, 0.0);
         material.waves = *waves;
+        material.wake = *wake;
     }
 }
 

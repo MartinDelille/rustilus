@@ -72,6 +72,7 @@ The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 | `src/buoy.rs`, `src/wind.rs` | Anchored buoy, wind |
 | `src/island.rs` | Generated islands: positions, terrain, collider and model |
 | `src/sea_bed.rs` | Texture with the height of the ground around the boat, for the water shader |
+| `src/wake.rs` | Foam around the hull and behind the boat |
 | `src/ocean.rs`, `src/sky.rs` | Water surface, sky and sun |
 | `src/save.rs` | Saves the state of the game and restores it |
 | `src/camera.rs`, `src/hud.rs` | Orbit camera and free camera, text panel and force arrows |

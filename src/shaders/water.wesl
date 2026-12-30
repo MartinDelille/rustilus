@@ -3,7 +3,7 @@ import bevy_pbr::render::mesh_functions::{get_world_from_local, mesh_position_lo
 import bevy_pbr::render::forward_io::{Vertex, decompress_vertex};
 import bevy_pbr::render::view_transformations::position_world_to_clip;
 import super::sky_color::{SkyColors, sky_gradient};
-import super::waves::{WaveSettings, SEA_BED, FOAM_COLOR, WAVE_COUNT, wave_surface, ground_height, shore_foam, smooth_noise};
+import super::waves::{WaveSettings, SEA_BED, FOAM_COLOR, WAVE_COUNT, wave_surface, ground_height, shore_foam, foam_pattern, smooth_noise};
 
 // Two layers of ripples. Their sizes have no simple ratio and the second layer
 // is rotated, so that the repeated texture is not visible.
@@ -19,6 +19,20 @@ const RIPPLE_DISTANCE = 150.0;
 
 // How fast the water hides the sand, per meter of depth.
 const SAND_FADE = 0.9;
+
+// Same value as `POINTS` in `wake.rs`.
+const WAKE_POINTS = 32;
+
+struct WakeSettings {
+    // For each point, from the stern to the oldest: x, z, half width, foam.
+    points: array<vec4<f32>, WAKE_POINTS>,
+    // Center of the hull at the water (x, z), direction of the bow (x, z).
+    boat: vec4<f32>,
+    // Half length and half width of the hull at the water, foam at the hull.
+    hull: vec4<f32>,
+    // Lowest (x, z) and highest (x, z) position of the foam.
+    bounds: vec4<f32>,
+}
 
 struct WaterSettings {
     deep_color: vec4<f32>,
@@ -38,6 +52,7 @@ struct WaterSettings {
 @group(3) @binding(4) var<uniform> waves: WaveSettings;
 @group(3) @binding(5) var sea_bed_texture: texture_2d<f32>;
 @group(3) @binding(6) var sea_bed_sampler: sampler;
+@group(3) @binding(7) var<uniform> wake: WakeSettings;
 
 struct WaterVertex {
     @builtin(position) position: vec4<f32>,
@@ -81,6 +96,51 @@ fn gusts(point: vec2<f32>) -> f32 {
     return mix(0.4, 1.4, smoothstep(0.2, 0.8, 0.6 * large + 0.4 * small));
 }
 
+// Amount of foam next to the hull, from 0 to 1. The boat pushes the water away
+// from the bow, so the foam becomes wider toward the stern.
+fn hull_foam(point: vec2<f32>) -> f32 {
+    let bow = wake.boat.zw;
+    let from_center = point - wake.boat.xy;
+    let along = dot(from_center, bow);
+    let side = abs(dot(from_center, vec2<f32>(-bow.y, bow.x)));
+    // From the stern (0) to the bow (1), like `hull_mesh` in `model.rs`.
+    let t = clamp(0.5 + 0.5 * along / wake.hull.x, 0.0, 1.0);
+    let hull_side = wake.hull.y * (1.0 - t * t * t) * min(0.75 + 0.5 * t, 1.0);
+    let gap = length(max(vec2<f32>(side - hull_side, abs(along) - wake.hull.x), vec2<f32>(0.0)));
+    let speed = wake.hull.z;
+    let width = 0.2 + speed * (0.35 + 0.9 * (1.0 - t));
+    return mix(0.45, 1.0, speed) * (1.0 - smoothstep(0.2, 1.0, gap / width));
+}
+
+// Amount of foam on the trail behind the boat, from 0 to 1.
+fn trail_foam(point: vec2<f32>) -> f32 {
+    var foam = 0.0;
+    for (var i = 1; i < WAKE_POINTS; i++) {
+        let start = wake.points[i - 1];
+        let segment = wake.points[i] - start;
+        let along = dot(point - start.xy, segment.xy) / max(dot(segment.xy, segment.xy), 1e-4);
+        let nearest = start + segment * clamp(along, 0.0, 1.0);
+        let spread = distance(point, nearest.xy) / nearest.z;
+        foam = max(foam, nearest.w * (1.0 - smoothstep(0.4, 1.0, spread)));
+    }
+    return foam;
+}
+
+// Foam of the boat at `point` (x, z). The bubbles move with the water that rests
+// at `rest`.
+fn boat_foam(point: vec2<f32>, rest: vec2<f32>, camera_distance: f32) -> f32 {
+    if any(point < wake.bounds.xy) || any(point > wake.bounds.zw) {
+        return 0.0;
+    }
+    let amount = max(hull_foam(point), trail_foam(point));
+    if amount <= 0.0 {
+        return 0.0;
+    }
+    let detail = 1.0 - smoothstep(40.0, 150.0, camera_distance);
+    let pattern = mix(0.5, foam_pattern(rest, waves.view.w), detail);
+    return smoothstep(0.88 - amount, 1.12 - amount, pattern) * smoothstep(0.0, 0.2, amount);
+}
+
 @fragment
 fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
     let to_camera = view.world_position - in.world_position;
@@ -112,7 +172,10 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
 
     var color = mix(body, sky_gradient(sky, R), fresnel) + glitter;
 
-    let foam = shallow * shore_foam(in.world_position.xz, depth, waves.view.w, camera_distance);
+    let foam = max(
+        shallow * shore_foam(in.world_position.xz, depth, waves.view.w, camera_distance),
+        boat_foam(in.world_position.xz, in.rest, camera_distance),
+    );
     color = mix(color, FOAM_COLOR, foam);
 
     // The water blends into the sky at the horizon.

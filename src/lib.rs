@@ -16,6 +16,7 @@ pub mod physics;
 pub mod save;
 pub mod sea_bed;
 pub mod sky;
+pub mod wake;
 pub mod waves;
 pub mod wind;
 
@@ -44,6 +45,7 @@ impl PluginGroup for VisualPlugins {
         PluginGroupBuilder::start::<Self>()
             .add(sky::SkyPlugin)
             .add(sea_bed::SeaBedPlugin)
+            .add(wake::WakePlugin)
             .add(ocean::OceanPlugin)
             .add(camera::OrbitCameraPlugin)
             .add(compass::CompassPlugin)
