@@ -1,0 +1,195 @@
+//! The water surface.
+//!
+//! One grid follows the boat. Its cells are small near the boat and large near
+//! the horizon. The vertex shader moves the grid with the waves.
+
+use bevy::{
+    asset::RenderAssetUsages,
+    camera::visibility::NoFrustumCulling,
+    light::NotShadowCaster,
+    mesh::{Indices, PrimitiveTopology},
+    prelude::*,
+    render::render_resource::{AsBindGroup, ShaderType},
+    shader::ShaderRef,
+    transform::TransformSystems,
+};
+use fastnoise_lite::FastNoiseLite;
+
+use crate::{
+    boat::Boat,
+    camera::OrbitCamera,
+    noise::TileableNoise,
+    sky::SkyColors,
+    waves::{WAVES, Wave},
+};
+
+const SHADER: &str = "shaders/water.wesl";
+
+/// Distance from the center of the grid to its edge, before scaling.
+const HALF_SIZE: f32 = 600.0;
+/// Number of cells from the center of the grid to its edge.
+const HALF_CELLS: i32 = 200;
+/// Size of the cells at the center, relative to a regular grid.
+const CENTER_DENSITY: f32 = 0.15;
+/// Distance from the boat at which the waves are flat, before scaling.
+const WAVE_DISTANCE: f32 = 150.0;
+/// Camera distance at which the grid has its original size.
+const REFERENCE_CAMERA_DISTANCE: f32 = 15.0;
+
+/// The layout matches `WaterSettings` in `water.wesl`.
+#[derive(Debug, Clone, Copy, ShaderType)]
+struct WaterSettings {
+    /// For each wave: direction x, direction z, steepness, wavelength.
+    waves: [Vec4; 3],
+    deep_color: Vec4,
+    shallow_color: Vec4,
+    /// Center of the waves (x, z), wave distance, time.
+    view: Vec4,
+}
+
+#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+struct WaterMaterial {
+    #[uniform(0)]
+    settings: WaterSettings,
+    #[uniform(1)]
+    sky: SkyColors,
+    #[texture(2)]
+    #[sampler(3)]
+    ripples: Handle<Image>,
+}
+
+impl Material for WaterMaterial {
+    fn vertex_shader() -> ShaderRef {
+        SHADER.into()
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        SHADER.into()
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
+#[derive(Component)]
+struct Ocean;
+
+pub struct OceanPlugin;
+
+impl Plugin for OceanPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugins(MaterialPlugin::<WaterMaterial>::default())
+            .add_systems(Startup, spawn)
+            .add_systems(PostUpdate, follow_boat.before(TransformSystems::Propagate));
+    }
+}
+
+fn spawn(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<WaterMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    let wave_to_vec4 = |wave: Wave| {
+        let direction = Vec2::from_angle(wave.angle);
+        Vec4::new(direction.x, direction.y, wave.steepness, wave.wavelength)
+    };
+    let ripples = TileableNoise::new(&ripple_noise(), 256).to_normal_map(12.0);
+    commands.spawn((
+        Name::new("Ocean"),
+        Ocean,
+        Mesh3d(meshes.add(ocean_grid())),
+        MeshMaterial3d(materials.add(WaterMaterial {
+            settings: WaterSettings {
+                waves: WAVES.map(wave_to_vec4),
+                deep_color: Color::srgb(0.03, 0.30, 0.42).to_linear().to_vec4(),
+                shallow_color: Color::srgb(0.0, 0.553, 0.651).to_linear().to_vec4(),
+                view: Vec4::ZERO,
+            },
+            sky: SkyColors::default(),
+            ripples: images.add(ripples),
+        })),
+        NoFrustumCulling,
+        NotShadowCaster,
+    ));
+}
+
+/// Moves the grid under the boat and grows it when the camera is far away.
+fn follow_boat(
+    time: Res<Time<Fixed>>,
+    camera: Single<&OrbitCamera>,
+    boat: Single<&Transform, With<Boat>>,
+    ocean: Single<(&mut Transform, &MeshMaterial3d<WaterMaterial>), (With<Ocean>, Without<Boat>)>,
+    mut materials: ResMut<Assets<WaterMaterial>>,
+) {
+    let (mut transform, material) = ocean.into_inner();
+    let scale = (camera.distance / REFERENCE_CAMERA_DISTANCE).max(1.0);
+    transform.translation = boat.translation.with_y(0.0);
+    transform.scale = Vec3::new(scale, 1.0, scale);
+
+    if let Some(mut material) = materials.get_mut(&material.0) {
+        // The physics engine shows bodies between their two last steps, so the
+        // water must use the same delay.
+        let time =
+            time.elapsed_secs() - time.timestep().as_secs_f32() + time.overstep().as_secs_f32();
+        material.settings.view = Vec4::new(
+            boat.translation.x,
+            boat.translation.z,
+            WAVE_DISTANCE * scale,
+            time,
+        );
+    }
+}
+
+fn ocean_grid() -> Mesh {
+    let coordinate = |index: i32| {
+        let u = index as f32 / HALF_CELLS as f32;
+        HALF_SIZE * u * (CENTER_DENSITY + (1.0 - CENTER_DENSITY) * u.powi(4))
+    };
+    let side = (2 * HALF_CELLS + 1) as u32;
+    let positions: Vec<[f32; 3]> = (-HALF_CELLS..=HALF_CELLS)
+        .flat_map(|row| {
+            (-HALF_CELLS..=HALF_CELLS).map(move |column| [coordinate(column), 0.0, coordinate(row)])
+        })
+        .collect();
+    let indices = (0..side - 1)
+        .flat_map(|row| (0..side - 1).map(move |column| row * side + column))
+        .flat_map(|corner| {
+            [
+                corner,
+                corner + side,
+                corner + 1,
+                corner + 1,
+                corner + side,
+                corner + side + 1,
+            ]
+        })
+        .collect();
+
+    // The shader stores the rest position of the water in the UV channel.
+    let uvs = vec![[0.0f32; 2]; positions.len()];
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(
+        Mesh::ATTRIBUTE_NORMAL,
+        vec![[0.0f32, 1.0, 0.0]; positions.len()],
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_indices(Indices::U32(indices))
+}
+
+fn ripple_noise() -> FastNoiseLite {
+    let mut noise = FastNoiseLite::new();
+    noise.set_noise_type(Some(fastnoise_lite::NoiseType::Perlin));
+    noise.set_fractal_type(Some(fastnoise_lite::FractalType::Ridged));
+    noise.set_fractal_octaves(Some(5));
+    noise
+}

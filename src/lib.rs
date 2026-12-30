@@ -8,6 +8,7 @@ pub mod buoy;
 pub mod buoyancy;
 pub mod camera;
 pub mod noise;
+pub mod ocean;
 pub mod physics;
 pub mod sky;
 pub mod waves;
@@ -36,6 +37,7 @@ impl PluginGroup for VisualPlugins {
     fn build(self) -> PluginGroupBuilder {
         PluginGroupBuilder::start::<Self>()
             .add(sky::SkyPlugin)
+            .add(ocean::OceanPlugin)
             .add(camera::OrbitCameraPlugin)
             .add(buoy::BuoyModelPlugin)
             .add(boat::model::BoatModelPlugin)
