@@ -25,8 +25,8 @@ const RADIUS_RANGE: (f32, f32) = (12.0, 140.0);
 /// view shows it, about half a minute of sailing away.
 const FIRST_ISLAND: (Vec2, f32) = (Vec2::new(65.0, 113.0), 45.0);
 
-/// Height of an island, relative to its radius. The slope of the shore is
-/// twice this value.
+/// Height of an island, relative to its radius. Without beaches and cliffs, the
+/// slope of the shore is twice this value.
 const PEAK: f32 = 0.28;
 /// How much the noise moves the shore, relative to the radius.
 const COAST_NOISE: f32 = 0.2;
@@ -35,8 +35,18 @@ const HILL_NOISE: f32 = 0.25;
 /// Height of the sea bed around the islands. The keel does not reach it, even
 /// between two waves.
 const SEA_BED: f32 = -8.0;
-/// Number of terrain cells along each side of an island.
-const TERRAIN_CELLS: usize = 48;
+/// Heights between which the ground becomes a beach or a cliff.
+const SHORE: (f32, f32) = (-2.0, 3.0);
+/// Slope of the ground there, relative to the slope without them.
+const BEACH_SLOPE: f32 = 0.4;
+const CLIFF_SLOPE: f32 = 1.8;
+/// An island lower than the first height has no beach, because the waves would
+/// cover it. An island higher than the second height has full beaches.
+const BEACH_PEAKS: (f32, f32) = (5.0, 11.0);
+/// Size of the terrain cells, in meters.
+const TERRAIN_CELL_SIZE: f32 = 3.5;
+/// Small islands have smaller terrain cells.
+const MIN_TERRAIN_CELLS: usize = 24;
 
 /// Low, so that a grounded boat can slide back into the water.
 const GROUND_FRICTION: f32 = 0.1;
@@ -151,16 +161,26 @@ impl Island {
             let dome = 1.0 - distance * distance;
             // Far away from the coast noise, so that the two are not alike.
             let hills = noise.get_noise_2d(p.x * 2.0 + 50.0, p.y * 2.0) * HILL_NOISE;
-            (peak * (dome + hills * dome.max(0.0))).max(SEA_BED)
+            let height = peak * (dome + hills * dome.max(0.0));
+
+            // Far away from the other noises, for the same reason.
+            let beach = noise.get_noise_2d(p.x + 100.0, p.y);
+            let beach =
+                smoothstep(-0.2, 0.15, beach) * smoothstep(BEACH_PEAKS.0, BEACH_PEAKS.1, peak);
+            let slope = CLIFF_SLOPE.lerp(BEACH_SLOPE, beach);
+            shape_shore(height, slope).max(SEA_BED)
         };
 
         // The noise cannot push the slope of the island over the edge.
-        let sea_bed_distance = (1.0 - SEA_BED / peak).sqrt() / (1.0 - COAST_NOISE);
+        // A beach makes the way down longer.
+        let lowest = SEA_BED - SHORE.0 + SHORE.0 / BEACH_SLOPE;
+        let sea_bed_distance = (1.0 - lowest / peak).sqrt() / (1.0 - COAST_NOISE);
         let size = 2.0 * site.radius * sea_bed_distance;
-        let coordinate = |index: usize| (index as f32 / TERRAIN_CELLS as f32 - 0.5) * size;
-        let heights = (0..=TERRAIN_CELLS)
+        let cells = ((size / TERRAIN_CELL_SIZE) as usize).max(MIN_TERRAIN_CELLS);
+        let coordinate = |index: usize| (index as f32 / cells as f32 - 0.5) * size;
+        let heights = (0..=cells)
             .map(|i| {
-                (0..=TERRAIN_CELLS)
+                (0..=cells)
                     .map(|j| height_at(Vec2::new(coordinate(i), coordinate(j))))
                     .collect()
             })
@@ -172,11 +192,16 @@ impl Island {
         }
     }
 
+    /// Number of terrain cells along each side.
+    fn cells(&self) -> usize {
+        self.heights.len() - 1
+    }
+
     /// Height of the ground at `point` (x, z), relative to the center of the
     /// island. There is no ground outside the grid.
     pub fn height(&self, point: Vec2) -> Option<f32> {
-        let grid = (point / self.size + 0.5) * TERRAIN_CELLS as f32;
-        let limit = TERRAIN_CELLS as f32;
+        let limit = self.cells() as f32;
+        let grid = (point / self.size + 0.5) * limit;
         if !(0.0..=limit).contains(&grid.x) || !(0.0..=limit).contains(&grid.y) {
             return None;
         }
@@ -198,13 +223,14 @@ impl Island {
     }
 
     fn point(&self, i: usize, j: usize) -> Vec3 {
-        let coordinate = |index: usize| (index as f32 / TERRAIN_CELLS as f32 - 0.5) * self.size;
+        let coordinate = |index: usize| (index as f32 / self.cells() as f32 - 0.5) * self.size;
         Vec3::new(coordinate(i), self.heights[i][j], coordinate(j))
     }
 
     fn triangles(&self) -> impl Iterator<Item = [Vec3; 3]> {
-        (0..TERRAIN_CELLS)
-            .flat_map(|i| (0..TERRAIN_CELLS).map(move |j| (i, j)))
+        let cells = self.cells();
+        (0..cells)
+            .flat_map(move |i| (0..cells).map(move |j| (i, j)))
             .flat_map(|(i, j)| {
                 let (along_x, along_z) = (self.point(i + 1, j), self.point(i, j + 1));
                 [
@@ -212,6 +238,23 @@ impl Island {
                     [along_z, self.point(i + 1, j + 1), along_x],
                 ]
             })
+    }
+}
+
+fn smoothstep(start: f32, end: f32, value: f32) -> f32 {
+    let t = ((value - start) / (end - start)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Changes the slope of the ground between the two heights of [`SHORE`]. The
+/// coast stays in place, and the ground above and below moves up or down.
+fn shape_shore(height: f32, slope: f32) -> f32 {
+    let shaped = height * slope;
+    let end = if height > 0.0 { SHORE.1 } else { SHORE.0 };
+    if shaped.abs() < end.abs() {
+        shaped
+    } else {
+        end + height - end / slope
     }
 }
 
@@ -342,10 +385,10 @@ fn ground_color([a, b, c]: [Vec3; 3]) -> Color {
 
     let height = (a.y + b.y + c.y) / 3.0;
     let flatness = (b - a).cross(c - a).normalize().y;
-    if height < SAND_HEIGHT {
-        Color::srgb(0.85, 0.76, 0.52)
-    } else if height > ROCK_HEIGHT || flatness < GRASS_FLATNESS {
+    if height > ROCK_HEIGHT || flatness < GRASS_FLATNESS {
         Color::srgb(0.48, 0.45, 0.42)
+    } else if height < SAND_HEIGHT {
+        Color::srgb(0.85, 0.76, 0.52)
     } else {
         Color::srgb(0.33, 0.52, 0.22)
     }
@@ -391,8 +434,9 @@ mod tests {
     #[test]
     fn islands_rise_from_the_sea_bed_to_above_the_waves() {
         for (_, island) in (0..20).flat_map(islands) {
-            for i in 0..=TERRAIN_CELLS {
-                for (x, z) in [(i, 0), (i, TERRAIN_CELLS), (0, i), (TERRAIN_CELLS, i)] {
+            let last = island.cells();
+            for i in 0..=last {
+                for (x, z) in [(i, 0), (i, last), (0, i), (last, i)] {
                     assert_eq!(island.heights[x][z], SEA_BED);
                 }
             }
@@ -412,6 +456,18 @@ mod tests {
         };
         assert!(share(0.0..30.0) > 0.2);
         assert!(share(80.0..200.0) > 0.1);
+    }
+
+    #[test]
+    fn the_shore_has_no_steps() {
+        for slope in [BEACH_SLOPE, 1.0, CLIFF_SLOPE] {
+            assert_eq!(shape_shore(0.0, slope), 0.0);
+            for i in -1000..1000 {
+                let height = i as f32 * 0.02;
+                let rise = shape_shore(height + 0.02, slope) - shape_shore(height, slope);
+                assert!(rise > 0.0 && rise < 0.02 * CLIFF_SLOPE + 1e-4);
+            }
+        }
     }
 
     #[test]
