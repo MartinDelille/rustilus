@@ -3,8 +3,11 @@
 //! The simulation and the visuals are separate plugin groups, so that tests
 //! can run the simulation without a window.
 
+pub mod buoy;
+pub mod buoyancy;
 pub mod physics;
 pub mod waves;
+pub mod wind;
 
 use bevy::{app::PluginGroupBuilder, prelude::*};
 
@@ -13,7 +16,11 @@ pub struct SimulationPlugins;
 
 impl PluginGroup for SimulationPlugins {
     fn build(self) -> PluginGroupBuilder {
-        PluginGroupBuilder::start::<Self>().add(physics::PhysicsPlugin)
+        PluginGroupBuilder::start::<Self>()
+            .add(physics::PhysicsPlugin)
+            .add(wind::WindPlugin)
+            .add(buoyancy::BuoyancyPlugin)
+            .add(buoy::BuoyPlugin)
     }
 }
 
@@ -22,6 +29,6 @@ pub struct VisualPlugins;
 
 impl PluginGroup for VisualPlugins {
     fn build(self) -> PluginGroupBuilder {
-        PluginGroupBuilder::start::<Self>()
+        PluginGroupBuilder::start::<Self>().add(buoy::BuoyModelPlugin)
     }
 }
