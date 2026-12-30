@@ -7,6 +7,7 @@
 use avian3d::prelude::*;
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
+    ecs::system::SystemParam,
     mesh::PrimitiveTopology,
     pbr::{ExtendedMaterial, MaterialExtension},
     platform::collections::HashSet,
@@ -20,6 +21,7 @@ use crate::{
     boat::Boat,
     ocean::{self, WaveSettings},
     physics::SimulationSet,
+    sea_bed::SeaBedMap,
 };
 
 /// Distance between the centers of two cells, in meters.
@@ -122,12 +124,11 @@ impl Archipelago {
         }
     }
 
-    /// Creates the islands closer to `point` (x, z) than `distance`, with their
-    /// positions.
+    /// Creates the islands closer to `point` (x, z) than `distance`.
     #[cfg(test)]
-    pub fn islands_near(&self, point: Vec2, distance: f32) -> Vec<(Island, Vec2)> {
+    pub fn islands_near(&self, point: Vec2, distance: f32) -> Vec<Island> {
         self.sites_near(point, distance)
-            .map(|(cell, site)| (Island::new(cell, site), site.center))
+            .map(|(cell, site)| Island::new(cell, site))
             .collect()
     }
 
@@ -158,6 +159,8 @@ fn scramble(value: u64) -> u64 {
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct Island {
     cell: IVec2,
+    /// Position of the center (x, z).
+    center: Vec2,
     /// Length of the side of the grid, in meters.
     size: f32,
     /// The outer index is along X, the inner index is along Z.
@@ -206,9 +209,14 @@ impl Island {
             .collect();
         Self {
             cell,
+            center: site.center,
             size,
             heights,
         }
+    }
+
+    pub fn center(&self) -> Vec2 {
+        self.center
     }
 
     /// Length of the side of the terrain, in meters.
@@ -221,9 +229,10 @@ impl Island {
         self.heights.len() - 1
     }
 
-    /// Height of the ground at `point` (x, z), relative to the center of the
-    /// island. There is no ground outside the grid.
+    /// Height of the ground at the world position `point` (x, z). There is no
+    /// ground outside the grid.
     pub fn height(&self, point: Vec2) -> Option<f32> {
+        let point = point - self.center;
         let limit = self.cells() as f32;
         let grid = (point / self.size + 0.5) * limit;
         if !(0.0..=limit).contains(&grid.x) || !(0.0..=limit).contains(&grid.y) {
@@ -282,15 +291,20 @@ fn shape_shore(height: f32, slope: f32) -> f32 {
     }
 }
 
-/// Height of the land at `point` (x, z), if there is an island.
-pub fn ground_height<'a>(
-    islands: impl IntoIterator<Item = (&'a Island, &'a Transform)>,
-    point: Vec2,
-) -> Option<f32> {
-    islands
-        .into_iter()
-        .filter_map(|(island, transform)| island.height(point - transform.translation.xz()))
-        .reduce(f32::max)
+/// The ground of the whole world: the islands and the sea bed between them.
+#[derive(SystemParam)]
+pub struct Ground<'w, 's> {
+    islands: Query<'w, 's, &'static Island>,
+}
+
+impl Ground<'_, '_> {
+    /// Height of the ground at `point` (x, z).
+    pub fn height(&self, point: Vec2) -> f32 {
+        self.islands
+            .iter()
+            .filter_map(|island| island.height(point))
+            .fold(SEA_BED, f32::max)
+    }
 }
 
 pub struct IslandPlugin;
@@ -307,7 +321,7 @@ fn update_islands(
     mut commands: Commands,
     archipelago: Res<Archipelago>,
     boat: Single<&Position, With<Boat>>,
-    islands: Query<(Entity, &Island, &Transform)>,
+    islands: Query<(Entity, &Island)>,
     mut last_update: Local<Option<Vec2>>,
 ) {
     let boat = boat.xz();
@@ -317,8 +331,8 @@ fn update_islands(
     *last_update = Some(boat);
 
     let mut loaded = HashSet::new();
-    for (entity, island, transform) in &islands {
-        if transform.translation.xz().distance(boat) > UNLOAD_DISTANCE {
+    for (entity, island) in &islands {
+        if island.center.distance(boat) > UNLOAD_DISTANCE {
             commands.entity(entity).despawn();
         } else {
             loaded.insert(island.cell);
@@ -361,6 +375,9 @@ struct ShoreExtension {
     /// The first 100 bindings are for the standard material.
     #[uniform(100)]
     waves: WaveSettings,
+    #[texture(101)]
+    #[sampler(102)]
+    sea_bed: Handle<Image>,
 }
 
 impl MaterialExtension for ShoreExtension {
@@ -379,6 +396,7 @@ struct SharedMaterial(Handle<IslandMaterial>);
 
 impl FromWorld for SharedMaterial {
     fn from_world(world: &mut World) -> Self {
+        let sea_bed = world.get_resource_or_init::<SeaBedMap>().image.clone();
         let mut materials = world.resource_mut::<Assets<IslandMaterial>>();
         Self(materials.add(ExtendedMaterial {
             base: StandardMaterial {
@@ -388,6 +406,7 @@ impl FromWorld for SharedMaterial {
             },
             extension: ShoreExtension {
                 waves: WaveSettings::default(),
+                sea_bed,
             },
         }))
     }
@@ -462,11 +481,8 @@ mod tests {
     use super::*;
 
     /// Some islands around the start of a world.
-    fn islands(seed: u64) -> Vec<(Site, Island)> {
-        Archipelago { seed }
-            .sites_near(Vec2::ZERO, 700.0)
-            .map(|(cell, site)| (site, Island::new(cell, site)))
-            .collect()
+    fn islands(seed: u64) -> Vec<Island> {
+        Archipelago { seed }.islands_near(Vec2::ZERO, 700.0)
     }
 
     #[test]
@@ -480,12 +496,12 @@ mod tests {
         for seed in 0..20 {
             let islands = islands(seed);
             assert!(!islands.is_empty());
-            for (site, island) in islands {
+            for island in islands {
                 for step in 0..36 {
                     let direction = Vec2::from_angle(step as f32 * 10f32.to_radians());
                     for distance in [0.0, 20.0, 40.0, 60.0] {
                         let point = direction * distance;
-                        let height = island.height(point - site.center);
+                        let height = island.height(point);
                         // Deeper than the keel between two waves.
                         assert!(height.is_none_or(|h| h < -4.5), "land at {point}");
                     }
@@ -496,7 +512,7 @@ mod tests {
 
     #[test]
     fn islands_rise_from_the_sea_bed_to_above_the_waves() {
-        for (_, island) in (0..20).flat_map(islands) {
+        for island in (0..20).flat_map(islands) {
             let last = island.cells();
             for i in 0..=last {
                 for (x, z) in [(i, 0), (i, last), (0, i), (last, i)] {
@@ -535,12 +551,12 @@ mod tests {
 
     #[test]
     fn the_collider_and_the_model_match_the_heights() {
-        for (_, island) in islands(1) {
+        for island in islands(1) {
             let collider = island.collider();
             for i in 0..400 {
                 let point = Vec2::new((i as f32 * 0.37).sin(), (i as f32 * 0.73).cos());
                 let point = point * island.size * 0.49;
-                let height = island.height(point).unwrap();
+                let height = island.height(island.center + point).unwrap();
                 let (distance, _) = collider
                     .cast_ray(
                         Vec3::ZERO,
@@ -555,7 +571,7 @@ mod tests {
             }
             for triangle in island.triangles() {
                 let center = (triangle[0] + triangle[1] + triangle[2]) / 3.0;
-                let height = island.height(center.xz()).unwrap();
+                let height = island.height(island.center + center.xz()).unwrap();
                 assert!((center.y - height).abs() < 0.01, "at {center}");
                 let normal = (triangle[1] - triangle[0]).cross(triangle[2] - triangle[0]);
                 assert!(normal.y > 0.0);

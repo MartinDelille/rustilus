@@ -177,8 +177,9 @@ fn move_boat(simulation: &mut Simulation, point: Vec2) {
 fn ground_below(simulation: &mut Simulation) -> f32 {
     let point = simulation.boat().position.xz();
     let world = simulation.0.world_mut();
-    let mut islands = world.query::<(&Island, &Transform)>();
-    island::ground_height(islands.iter(world), point).unwrap_or(f32::MIN)
+    let mut islands = world.query::<&Island>();
+    let heights = islands.iter(world).filter_map(|i| i.height(point));
+    heights.fold(island::SEA_BED, f32::max)
 }
 
 #[test]

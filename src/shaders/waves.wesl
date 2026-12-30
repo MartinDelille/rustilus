@@ -2,7 +2,9 @@
 
 const TAU = 6.283185307;
 const GRAVITY = 9.81;
-const SEARCH_STEPS = 4;
+const SEARCH_STEPS = 5;
+// Same value as in `waves.rs`.
+const SHORE_WAVES = 0.3;
 // Same value as in `island.rs`.
 const SEA_BED = -8.0;
 
@@ -24,12 +26,17 @@ struct Surface {
     normal: vec3<f32>,
 }
 
-// Movement of the water that rests at `rest`. The normal comes from the
+// Size of the waves above ground at the height `ground`.
+fn wave_size(ground: f32) -> f32 {
+    return mix(1.0, SHORE_WAVES, clamp(1.0 - ground / SEA_BED, 0.0, 1.0));
+}
+
+// Movement of the water that rests at `rest`, above ground at the height `ground`. The normal comes from the
 // derivatives.
 //
 // The normal ignores waves that are too small to see from `camera_distance`,
 // because they would make a moire pattern.
-fn wave_surface(settings: WaveSettings, rest: vec2<f32>, time: f32, camera_distance: f32) -> Surface {
+fn wave_surface(settings: WaveSettings, rest: vec2<f32>, time: f32, ground: f32, camera_distance: f32) -> Surface {
     var offset = vec3<f32>(0.0);
     var tangent = vec3<f32>(1.0, 0.0, 0.0);
     var binormal = vec3<f32>(0.0, 0.0, 1.0);
@@ -48,20 +55,11 @@ fn wave_surface(settings: WaveSettings, rest: vec2<f32>, time: f32, camera_dista
     }
     // The waves are full near the boat and flat far away.
     let boat_distance = distance(rest, settings.view.xy);
-    let strength = 1.0 - smoothstep(0.4, 1.0, boat_distance / settings.view.z);
+    let strength = wave_size(ground) * (1.0 - smoothstep(0.4, 1.0, boat_distance / settings.view.z));
     var out: Surface;
     out.offset = offset * strength;
     out.normal = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), cross(binormal, tangent), strength));
     return out;
-}
-
-// Height of the water at `point` (x, z). Same search as in `waves.rs`.
-fn water_height(settings: WaveSettings, point: vec2<f32>, time: f32) -> f32 {
-    var rest = point;
-    for (var i = 0; i < SEARCH_STEPS; i++) {
-        rest = point - wave_surface(settings, rest, time, 0.0).offset.xz;
-    }
-    return wave_surface(settings, rest, time, 0.0).offset.y;
 }
 
 // Height of the ground at `point` (x, z). The islands disappear smoothly at the
@@ -71,6 +69,18 @@ fn ground_height(settings: WaveSettings, map: texture_2d<f32>, map_sampler: samp
     let value = textureSampleLevel(map, map_sampler, position + 0.5, 0.0).r;
     let edge = max(abs(position.x), abs(position.y));
     return mix(SEA_BED, settings.sea_bed.w, value * (1.0 - smoothstep(0.35, 0.42, edge)));
+}
+
+// Height of the water at `point` (x, z). Same search as in `waves.rs`.
+fn water_height(settings: WaveSettings, map: texture_2d<f32>, map_sampler: sampler, point: vec2<f32>, time: f32) -> f32 {
+    var rest = point;
+    var offset = vec3<f32>(0.0);
+    for (var i = 0; i <= SEARCH_STEPS; i++) {
+        let ground = ground_height(settings, map, map_sampler, rest);
+        offset = wave_surface(settings, rest, time, ground, 0.0).offset;
+        rest = point - offset.xz;
+    }
+    return offset.y;
 }
 
 fn random(cell: vec2<f32>) -> f32 {

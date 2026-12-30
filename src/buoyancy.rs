@@ -3,7 +3,7 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 
-use crate::{physics::SimulationSet, waves};
+use crate::{island::Ground, physics::SimulationSet, waves};
 
 /// Makes a rigid body float.
 ///
@@ -41,7 +41,7 @@ impl Plugin for BuoyancyPlugin {
     }
 }
 
-fn float(time: Res<Time>, mut bodies: Query<(&FloatProbes, Forces)>) {
+fn float(time: Res<Time>, ground: Ground, mut bodies: Query<(&FloatProbes, Forces)>) {
     let now = time.elapsed_secs();
     let step = time.delta_secs();
     if step == 0.0 {
@@ -51,8 +51,9 @@ fn float(time: Res<Time>, mut bodies: Query<(&FloatProbes, Forces)>) {
         let (position, rotation) = (forces.position(), forces.rotation());
         for point in &probes.points {
             let point = position + rotation * *point;
-            let surface = waves::height(point.xz(), now);
-            let surface_speed = (surface - waves::height(point.xz(), now - step)) / step;
+            let water = |time| waves::height(point.xz(), time, |point| ground.height(point));
+            let surface = water(now);
+            let surface_speed = (surface - water(now - step)) / step;
             let rising_speed = forces.velocity_at_point(point).y - surface_speed;
             let force = probes.force(surface - point.y, rising_speed);
             forces.apply_force_at_point(Vec3::Y * force, point);

@@ -7,13 +7,7 @@ use bevy::{
     transform::TransformSystems,
 };
 
-use crate::{
-    boat::Boat,
-    island::{self, Island},
-    ocean,
-    sky::SkyColors,
-    waves,
-};
+use crate::{boat::Boat, island::Ground, ocean, sky::SkyColors, waves};
 
 const RADIANS_PER_PIXEL: f32 = std::f32::consts::PI / 900.0;
 const ZOOM_PER_LINE: f32 = 0.1;
@@ -115,7 +109,7 @@ pub(crate) fn follow_boat(
     water_time: Res<Time<Fixed>>,
     camera: Single<(&mut OrbitCamera, &mut Transform, &mut DistanceFog)>,
     boat: Single<&Transform, (With<Boat>, Without<OrbitCamera>)>,
-    islands: Query<(&Island, &Transform), Without<OrbitCamera>>,
+    ground: Ground,
 ) {
     let (mut orbit, mut transform, mut fog) = camera.into_inner();
     let (start, end) = ocean::haze_range(&orbit);
@@ -127,8 +121,10 @@ pub(crate) fn follow_boat(
 
     // A wave or a hill can be higher than the camera.
     let point = transform.translation.xz();
-    let water = waves::height(point, water_time.elapsed_secs());
-    let surface = island::ground_height(islands, point).map_or(water, |land| land.max(water));
+    let water = waves::height(point, water_time.elapsed_secs(), |point| {
+        ground.height(point)
+    });
+    let surface = ground.height(point).max(water);
     transform.translation.y = transform.translation.y.max(surface + CLEARANCE);
     transform.look_at(orbit.focus, Vec3::Y);
 }

@@ -16,6 +16,8 @@ const DRYING_SPEED = 0.35;
 const WET_COLOR = 0.55;
 
 @group(3) @binding(100) var<uniform> waves: WaveSettings;
+@group(3) @binding(101) var sea_bed_texture: texture_2d<f32>;
+@group(3) @binding(102) var sea_bed_sampler: sampler;
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
@@ -26,13 +28,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if ground < HIGHEST_WATER {
         let point = in.world_position.xz;
         let time = waves.view.w;
-        let water = water_height(waves, point, time);
+        let water = water_height(waves, sea_bed_texture, sea_bed_sampler, point, time);
 
         // Highest water of the last seconds.
         var wet_height = water;
         for (var i = 1; i <= WET_STEPS; i++) {
             let age = f32(i) * WET_STEP;
-            wet_height = max(wet_height, water_height(waves, point, time - age) - age * DRYING_SPEED);
+            wet_height = max(wet_height, water_height(waves, sea_bed_texture, sea_bed_sampler, point, time - age) - age * DRYING_SPEED);
         }
         let dry = smoothstep(0.05, 0.35, ground - wet_height);
         let camera_distance = distance(view.world_position, in.world_position.xyz);

@@ -61,8 +61,8 @@ impl Plugin for SeaBedPlugin {
 
 fn update_map(
     boat: Single<&Transform, With<Boat>>,
-    islands: Query<(&Island, &Transform)>,
-    new_islands: Query<&Transform, Added<Island>>,
+    islands: Query<&Island>,
+    new_islands: Query<&Island, Added<Island>>,
     mut map: ResMut<SeaBedMap>,
     mut images: ResMut<Assets<Image>>,
 ) {
@@ -70,35 +70,34 @@ fn update_map(
     // Most new islands are too far away to be on the map.
     let is_new = new_islands
         .iter()
-        .any(|island| island.translation.xz().distance(map.center) < SIZE);
+        .any(|island| island.center().distance(map.center) < SIZE);
     if !is_new && boat.distance(map.center) < UPDATE_DISTANCE {
         return;
     }
     // Whole pixels, so that the shores do not change when the map moves.
     map.center = (boat / PIXEL_SIZE).round() * PIXEL_SIZE;
 
-    let islands = islands.iter().map(|(i, t)| (i, t.translation.xz()));
-    let pixels = draw(islands, map.center);
+    let pixels = draw(islands.iter(), map.center);
     if images.insert(&map.image, image(pixels)).is_err() {
         warn!("the map of the sea bed has no image");
     }
 }
 
 /// Writes the height of each pixel. Rows go along X, columns go along Z.
-fn draw<'a>(islands: impl Iterator<Item = (&'a Island, Vec2)>, center: Vec2) -> Vec<u8> {
+fn draw<'a>(islands: impl Iterator<Item = &'a Island>, center: Vec2) -> Vec<u8> {
     let corner = center - SIZE / 2.0;
     let mut pixels = vec![0; PIXELS * PIXELS];
-    for (island, position) in islands {
+    for island in islands {
         let half_size = Vec2::splat(island.size() / 2.0);
         let limit = Vec2::splat(PIXELS as f32);
         let to_pixel = |point: Vec2| ((point - corner) / PIXEL_SIZE).clamp(Vec2::ZERO, limit);
-        let first = to_pixel(position - half_size).as_usizevec2();
-        let last = to_pixel(position + half_size).ceil().as_usizevec2();
+        let first = to_pixel(island.center() - half_size).as_usizevec2();
+        let last = to_pixel(island.center() + half_size).ceil().as_usizevec2();
         for row in first.y..last.y {
             for column in first.x..last.x {
                 let pixel_center = Vec2::new(column as f32, row as f32) + 0.5;
                 let point = corner + pixel_center * PIXEL_SIZE;
-                if let Some(height) = island.height(point - position) {
+                if let Some(height) = island.height(point) {
                     let value = (height - SEA_BED) / (TOP - SEA_BED) * 255.0;
                     let pixel = &mut pixels[row * PIXELS + column];
                     *pixel = (*pixel).max(value.round() as u8);
@@ -134,7 +133,7 @@ mod tests {
     fn the_map_contains_the_heights_of_the_islands() {
         let islands = Archipelago::default().islands_near(Vec2::ZERO, SIZE);
         let center = Vec2::new(40.0, -20.0);
-        let pixels = draw(islands.iter().map(|(i, position)| (i, *position)), center);
+        let pixels = draw(islands.iter(), center);
 
         let mut land = 0;
         for (index, pixel) in pixels.iter().enumerate() {
@@ -142,7 +141,7 @@ mod tests {
             let point = center - SIZE / 2.0 + pixel_center * PIXEL_SIZE;
             let height = islands
                 .iter()
-                .filter_map(|(island, position)| island.height(point - *position))
+                .filter_map(|island| island.height(point))
                 .fold(SEA_BED, f32::max)
                 .min(TOP);
             let drawn = SEA_BED + f32::from(*pixel) / 255.0 * (TOP - SEA_BED);

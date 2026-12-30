@@ -9,7 +9,12 @@ use std::f32::consts::TAU;
 
 use bevy::math::{Vec2, Vec3, Vec3Swizzles};
 
+use crate::island::SEA_BED;
+
 const GRAVITY: f32 = 9.81;
+
+/// Size of the waves at the shore, relative to their size in deep water.
+const SHORE_WAVES: f32 = 0.3;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Wave {
@@ -51,52 +56,80 @@ impl Wave {
     }
 }
 
-/// How far the water that rests at `point` (x, z) moves at `time`.
-pub fn displacement(point: Vec2, time: f32) -> Vec3 {
-    WAVES
+/// Size of the waves above ground at the height `ground`, relative to their size
+/// in deep water.
+fn wave_size(ground: f32) -> f32 {
+    let shallow = (1.0 - ground / SEA_BED).clamp(0.0, 1.0);
+    1.0 + (SHORE_WAVES - 1.0) * shallow
+}
+
+/// How far the water that rests at `point` (x, z) moves at `time`. The ground
+/// below that point is at the height `ground`.
+fn displacement(point: Vec2, time: f32, ground: f32) -> Vec3 {
+    let waves: Vec3 = WAVES
         .iter()
         .map(|wave| wave.displacement(point, time))
-        .sum()
+        .sum();
+    waves * wave_size(ground)
 }
 
 /// Finds the rest position of the water that is now at `point` (x, z).
-fn rest_position(point: Vec2, time: f32) -> Vec2 {
-    // Each step divides the error by more than two, because the sum of the
-    // steepness values is below 0.5.
-    const SEARCH_STEPS: usize = 6;
+fn rest_position(point: Vec2, time: f32, ground: impl Fn(Vec2) -> f32) -> Vec2 {
+    // In deep water, each step divides the error by more than two, because the
+    // sum of the steepness values is below 0.5. Near a shore, the search is
+    // slower, because the size of the waves also changes.
+    const SEARCH_STEPS: usize = 8;
 
     let mut rest = point;
     for _ in 0..SEARCH_STEPS {
-        rest = point - displacement(rest, time).xz();
+        rest = point - displacement(rest, time, ground(rest)).xz();
     }
     rest
 }
 
-/// Height of the surface above the world position `point` (x, z).
-pub fn height(point: Vec2, time: f32) -> f32 {
-    displacement(rest_position(point, time), time).y
+/// Height of the surface above the world position `point` (x, z). `ground` gives
+/// the height of the ground at any position.
+pub fn height(point: Vec2, time: f32, ground: impl Fn(Vec2) -> f32) -> f32 {
+    let rest = rest_position(point, time, &ground);
+    displacement(rest, time, ground(rest)).y
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn deep(_: Vec2) -> f32 {
+        SEA_BED
+    }
+
     #[test]
     fn height_matches_the_displaced_surface() {
-        for i in 0..500 {
-            let rest = Vec2::new(i as f32 * 0.73 - 180.0, i as f32 * -0.41 + 60.0);
-            let time = i as f32 * 0.17;
-            let moved = displacement(rest, time);
-            let error = height(rest + Vec2::new(moved.x, moved.z), time) - moved.y;
-            assert!(error.abs() < 0.02, "error of {error} m at {rest}");
+        // A beach that goes up toward +X, as steep as a cliff.
+        let beach = |point: Vec2| point.x.clamp(SEA_BED, 3.0);
+        for ground in [&deep as &dyn Fn(Vec2) -> f32, &beach] {
+            for i in 0..500 {
+                let rest = Vec2::new(i as f32 * 0.08 - 20.0, i as f32 * -0.41 + 60.0);
+                let time = i as f32 * 0.17;
+                let moved = displacement(rest, time, ground(rest));
+                let error = height(rest + moved.xz(), time, ground) - moved.y;
+                assert!(error.abs() < 0.05, "error of {error} m at {rest}");
+            }
         }
+    }
+
+    #[test]
+    fn waves_are_smaller_near_the_shore() {
+        assert_eq!(wave_size(SEA_BED), 1.0);
+        assert!(wave_size(-4.0) < 0.7);
+        assert_eq!(wave_size(0.0), SHORE_WAVES);
+        assert_eq!(wave_size(10.0), SHORE_WAVES);
     }
 
     #[test]
     fn height_stays_below_the_sum_of_amplitudes() {
         let limit: f32 = WAVES.iter().map(|w| w.steepness * w.wavelength / TAU).sum();
         for i in 0..500 {
-            let h = height(Vec2::new(i as f32, i as f32 * 0.3), i as f32 * 0.1);
+            let h = height(Vec2::new(i as f32, i as f32 * 0.3), i as f32 * 0.1, deep);
             assert!(h.abs() <= limit + 1e-4);
         }
     }

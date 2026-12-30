@@ -47,7 +47,8 @@ fn vertex(in: Vertex) -> WaterVertex {
     let world_from_local = get_world_from_local(in.instance_index);
     let rest = mesh_position_local_to_world(world_from_local, vec4<f32>(local, 1.0)).xyz;
     var out: WaterVertex;
-    out.world_position = rest + wave_surface(waves, rest.xz, waves.view.w, 0.0).offset;
+    let ground = ground_height(waves, sea_bed_texture, sea_bed_sampler, rest.xz);
+    out.world_position = rest + wave_surface(waves, rest.xz, waves.view.w, ground, 0.0).offset;
     out.rest = rest.xz;
     out.position = position_world_to_clip(out.world_position);
     return out;
@@ -71,7 +72,8 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
 
     // Ripples fade with distance, because they would flicker there.
     let ripple = ripples(in.rest) * RIPPLE_STRENGTH * exp(-camera_distance / RIPPLE_DISTANCE);
-    let N = normalize(wave_surface(waves, in.rest, waves.view.w, camera_distance).normal + vec3<f32>(ripple.x, 0.0, ripple.y));
+    let rest_ground = ground_height(waves, sea_bed_texture, sea_bed_sampler, in.rest);
+    let N = normalize(wave_surface(waves, in.rest, waves.view.w, rest_ground, camera_distance).normal + vec3<f32>(ripple.x, 0.0, ripple.y));
 
     var R = reflect(-V, N);
     R.y = abs(R.y);
