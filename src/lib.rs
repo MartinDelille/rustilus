@@ -3,6 +3,7 @@
 //! The simulation and the visuals are separate plugin groups, so that tests
 //! can run the simulation without a window.
 
+pub mod boat;
 pub mod buoy;
 pub mod buoyancy;
 pub mod physics;
@@ -21,6 +22,7 @@ impl PluginGroup for SimulationPlugins {
             .add(wind::WindPlugin)
             .add(buoyancy::BuoyancyPlugin)
             .add(buoy::BuoyPlugin)
+            .add(boat::BoatPlugin)
     }
 }
 
