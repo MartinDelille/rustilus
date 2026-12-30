@@ -3,6 +3,11 @@
 const TAU = 6.283185307;
 const GRAVITY = 9.81;
 const SEARCH_STEPS = 5;
+// Same value as the length of `WAVES` in `waves.rs`.
+const WAVE_COUNT = 8;
+// The search for the water height uses only the first, longest waves. It runs many
+// times per pixel, and near the shore the other waves are less than 2 cm high.
+const SEARCH_WAVE_COUNT = 5;
 // Same value as in `waves.rs`.
 const SHORE_WAVES = 0.3;
 // Same value as in `island.rs`.
@@ -14,7 +19,7 @@ const FOAM_COLOR = vec3<f32>(1.0, 1.0, 0.97);
 
 struct WaveSettings {
     // For each wave: direction x, direction z, steepness, wavelength.
-    waves: array<vec4<f32>, 3>,
+    waves: array<vec4<f32>, WAVE_COUNT>,
     // Center of the waves (x, z), wave distance, time.
     view: vec4<f32>,
     // Map of the sea bed: center (x, z), length of the side, highest value.
@@ -32,15 +37,15 @@ fn wave_size(ground: f32) -> f32 {
 }
 
 // Movement of the water that rests at `rest`, above ground at the height `ground`. The normal comes from the
-// derivatives.
+// derivatives. Only the first `wave_count` waves move the water.
 //
 // The normal ignores waves that are too small to see from `camera_distance`,
 // because they would make a moire pattern.
-fn wave_surface(settings: WaveSettings, rest: vec2<f32>, time: f32, ground: f32, camera_distance: f32) -> Surface {
+fn wave_surface(settings: WaveSettings, rest: vec2<f32>, time: f32, ground: f32, camera_distance: f32, wave_count: i32) -> Surface {
     var offset = vec3<f32>(0.0);
     var tangent = vec3<f32>(1.0, 0.0, 0.0);
     var binormal = vec3<f32>(0.0, 0.0, 1.0);
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < wave_count; i++) {
         let wave = settings.waves[i];
         let d = wave.xy;
         let steepness = wave.z;
@@ -77,7 +82,7 @@ fn water_height(settings: WaveSettings, map: texture_2d<f32>, map_sampler: sampl
     var offset = vec3<f32>(0.0);
     for (var i = 0; i <= SEARCH_STEPS; i++) {
         let ground = ground_height(settings, map, map_sampler, rest);
-        offset = wave_surface(settings, rest, time, ground, 0.0).offset;
+        offset = wave_surface(settings, rest, time, ground, 0.0, SEARCH_WAVE_COUNT).offset;
         rest = point - offset.xz;
     }
     return offset.y;

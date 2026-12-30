@@ -48,7 +48,7 @@ const HAZE_START: f32 = 0.2;
 #[derive(Resource, Debug, Clone, Copy, ShaderType)]
 pub struct WaveSettings {
     /// For each wave: direction x, direction z, steepness, wavelength.
-    waves: [Vec4; 3],
+    waves: [Vec4; WAVES.len()],
     /// Center of the waves (x, z), wave distance, time.
     view: Vec4,
     /// See [`SeaBedMap::settings`].

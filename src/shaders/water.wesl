@@ -3,12 +3,17 @@ import bevy_pbr::render::mesh_functions::{get_world_from_local, mesh_position_lo
 import bevy_pbr::render::forward_io::{Vertex, decompress_vertex};
 import bevy_pbr::render::view_transformations::position_world_to_clip;
 import super::sky_color::{SkyColors, sky_gradient};
-import super::waves::{WaveSettings, SEA_BED, FOAM_COLOR, wave_surface, ground_height, shore_foam};
+import super::waves::{WaveSettings, SEA_BED, FOAM_COLOR, WAVE_COUNT, wave_surface, ground_height, shore_foam, smooth_noise};
 
-const RIPPLE_SIZE = 10.0;
-const RIPPLE_DIRECTION_1 = vec2<f32>(2.0, 0.0);
-const RIPPLE_DIRECTION_2 = vec2<f32>(0.0, 1.0);
-const RIPPLE_SPEED = 0.025;
+// Two layers of ripples. Their sizes have no simple ratio and the second layer
+// is rotated, so that the repeated texture is not visible.
+const RIPPLE_SIZE_1 = 7.0;
+const RIPPLE_SIZE_2 = 17.0;
+// Cosine and sine of the rotation of the second layer.
+const RIPPLE_ROTATION = vec2<f32>(0.8, 0.6);
+// Movement of the layers, in meters per second.
+const RIPPLE_VELOCITY_1 = vec2<f32>(0.5, 0.0);
+const RIPPLE_VELOCITY_2 = vec2<f32>(0.0, 0.25);
 const RIPPLE_STRENGTH = 0.35;
 const RIPPLE_DISTANCE = 150.0;
 
@@ -48,20 +53,32 @@ fn vertex(in: Vertex) -> WaterVertex {
     let rest = mesh_position_local_to_world(world_from_local, vec4<f32>(local, 1.0)).xyz;
     var out: WaterVertex;
     let ground = ground_height(waves, sea_bed_texture, sea_bed_sampler, rest.xz);
-    out.world_position = rest + wave_surface(waves, rest.xz, waves.view.w, ground, 0.0).offset;
+    out.world_position = rest + wave_surface(waves, rest.xz, waves.view.w, ground, 0.0, WAVE_COUNT).offset;
     out.rest = rest.xz;
     out.position = position_world_to_clip(out.world_position);
     return out;
 }
 
 fn ripples(point: vec2<f32>) -> vec2<f32> {
-    let shift = waves.view.w * RIPPLE_SPEED;
-    let uv = point / RIPPLE_SIZE;
+    let time = waves.view.w;
+    let turn = mat2x2<f32>(
+        RIPPLE_ROTATION.x, RIPPLE_ROTATION.y,
+        -RIPPLE_ROTATION.y, RIPPLE_ROTATION.x,
+    );
     let first = textureSampleLevel(ripple_texture, ripple_sampler,
-        uv + RIPPLE_DIRECTION_1 * shift, 0.0).xy;
+        (point + RIPPLE_VELOCITY_1 * time) / RIPPLE_SIZE_1, 0.0).xy;
     let second = textureSampleLevel(ripple_texture, ripple_sampler,
-        uv + RIPPLE_DIRECTION_2 * shift, 0.0).xy;
-    return first + second - 1.0;
+        (turn * point + RIPPLE_VELOCITY_2 * time) / RIPPLE_SIZE_2, 0.0).xy;
+    // The product with the matrix on the right turns the slope back.
+    return 2.0 * first - 1.0 + (2.0 * second - 1.0) * turn;
+}
+
+// Strength of the ripples: gusts make some areas rough and leave others smooth.
+fn gusts(point: vec2<f32>) -> f32 {
+    let drift = vec2<f32>(1.5, 1.0) * waves.view.w;
+    let large = smooth_noise((point - drift) / 140.0);
+    let small = smooth_noise((point - 1.6 * drift) / 50.0 + 17.0);
+    return mix(0.4, 1.4, smoothstep(0.2, 0.8, 0.6 * large + 0.4 * small));
 }
 
 @fragment
@@ -71,9 +88,9 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
     let V = to_camera / camera_distance;
 
     // Ripples fade with distance, because they would flicker there.
-    let ripple = ripples(in.rest) * RIPPLE_STRENGTH * exp(-camera_distance / RIPPLE_DISTANCE);
+    let ripple = ripples(in.rest) * gusts(in.rest) * RIPPLE_STRENGTH * exp(-camera_distance / RIPPLE_DISTANCE);
     let rest_ground = ground_height(waves, sea_bed_texture, sea_bed_sampler, in.rest);
-    let N = normalize(wave_surface(waves, in.rest, waves.view.w, rest_ground, camera_distance).normal + vec3<f32>(ripple.x, 0.0, ripple.y));
+    let N = normalize(wave_surface(waves, in.rest, waves.view.w, rest_ground, camera_distance, WAVE_COUNT).normal + vec3<f32>(ripple.x, 0.0, ripple.y));
 
     var R = reflect(-V, N);
     R.y = abs(R.y);

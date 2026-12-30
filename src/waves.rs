@@ -26,22 +26,50 @@ pub struct Wave {
     pub wavelength: f32,
 }
 
-/// The waves of the game: one long swell and two sets of small waves.
-pub const WAVES: [Wave; 3] = [
+/// The waves of the game, from the long swell to the small waves.
+///
+/// The wavelengths have no simple ratio, so that the sum does not repeat. Waves
+/// of similar length make groups of high and low waves.
+pub const WAVES: [Wave; 8] = [
     Wave {
         angle: 2.0,
-        steepness: 0.3,
-        wavelength: 40.0,
+        steepness: 0.12,
+        wavelength: 53.0,
     },
     Wave {
-        angle: 0.4,
+        angle: 2.45,
         steepness: 0.1,
-        wavelength: 5.0,
+        wavelength: 37.0,
     },
     Wave {
-        angle: 0.9,
-        steepness: 0.03,
-        wavelength: 2.0,
+        angle: 1.55,
+        steepness: 0.07,
+        wavelength: 23.0,
+    },
+    Wave {
+        angle: 2.8,
+        steepness: 0.05,
+        wavelength: 13.7,
+    },
+    Wave {
+        angle: 1.15,
+        steepness: 0.04,
+        wavelength: 8.3,
+    },
+    Wave {
+        angle: 2.2,
+        steepness: 0.035,
+        wavelength: 5.1,
+    },
+    Wave {
+        angle: 0.7,
+        steepness: 0.025,
+        wavelength: 3.1,
+    },
+    Wave {
+        angle: 3.0,
+        steepness: 0.02,
+        wavelength: 2.1,
     },
 ];
 
@@ -132,6 +160,12 @@ mod tests {
             let h = height(Vec2::new(i as f32, i as f32 * 0.3), i as f32 * 0.1, deep);
             assert!(h.abs() <= limit + 1e-4);
         }
+    }
+
+    #[test]
+    fn the_search_for_the_rest_position_converges() {
+        let steepness: f32 = WAVES.iter().map(|w| w.steepness).sum();
+        assert!(steepness < 0.5, "sum of {steepness}");
     }
 
     #[test]

@@ -47,7 +47,7 @@ The simulation runs in `FixedUpdate` at 60 steps per second, in the order of `Si
 
 ### Code that must stay in sync
 
-- `src/waves.rs` and `src/shaders/waves.wesl` contain the same wave formula, so that the boat floats on the visible surface. `ocean.rs` sends the `WAVES` constants to the shaders of the water and the islands. The number of waves (3) is also written in `WaveSettings` in `ocean.rs`, and in the array and the loop of the shader.
+- `src/waves.rs` and `src/shaders/waves.wesl` contain the same wave formula, so that the boat floats on the visible surface. `ocean.rs` sends the `WAVES` constants to the shaders of the water and the islands. The length of `WAVES` (8) is also written as `WAVE_COUNT` in `waves.wesl`.
 - The search in `waves::rest_position` needs the sum of the wave steepness values to stay below 0.5.
 - The layouts of `SkyColors`, `WaveSettings` and `WaterSettings` in Rust must match the structs in `sky_color.wesl`, `waves.wesl` and `water.wesl`.
 - `ocean::haze_range` gives the haze distances to the water shader and to the `DistanceFog` of the camera. The haze must end before `island::LOAD_DISTANCE`, or islands appear suddenly.
