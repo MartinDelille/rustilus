@@ -41,5 +41,6 @@ impl PluginGroup for VisualPlugins {
             .add(camera::OrbitCameraPlugin)
             .add(buoy::BuoyModelPlugin)
             .add(boat::model::BoatModelPlugin)
+            .add(boat::sail::SailPlugin)
     }
 }
