@@ -6,7 +6,10 @@
 pub mod boat;
 pub mod buoy;
 pub mod buoyancy;
+pub mod camera;
+pub mod noise;
 pub mod physics;
+pub mod sky;
 pub mod waves;
 pub mod wind;
 
@@ -32,6 +35,8 @@ pub struct VisualPlugins;
 impl PluginGroup for VisualPlugins {
     fn build(self) -> PluginGroupBuilder {
         PluginGroupBuilder::start::<Self>()
+            .add(sky::SkyPlugin)
+            .add(camera::OrbitCameraPlugin)
             .add(buoy::BuoyModelPlugin)
             .add(boat::model::BoatModelPlugin)
     }
