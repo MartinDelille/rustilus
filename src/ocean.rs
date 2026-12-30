@@ -4,7 +4,7 @@
 //! the horizon. The vertex shader moves the grid with the waves.
 
 use bevy::{
-    asset::RenderAssetUsages,
+    asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
     light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology},
@@ -23,7 +23,7 @@ use crate::{
     waves::{WAVES, Wave},
 };
 
-const SHADER: &str = "shaders/water.wesl";
+const SHADER: &str = "embedded://rustilus/shaders/water.wesl";
 
 /// Distance from the center of the grid to its edge, before scaling.
 const HALF_SIZE: f32 = 600.0;
@@ -83,6 +83,7 @@ pub struct OceanPlugin;
 
 impl Plugin for OceanPlugin {
     fn build(&self, app: &mut App) {
+        embedded_asset!(app, "shaders/water.wesl");
         app.add_plugins(MaterialPlugin::<WaterMaterial>::default())
             .add_systems(Startup, spawn)
             .add_systems(PostUpdate, follow_boat.before(TransformSystems::Propagate));

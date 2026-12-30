@@ -57,7 +57,7 @@ fn surface(rest: vec2<f32>, camera_distance: f32) -> Surface {
         let s = steepness * sin(phase);
         let c = steepness * cos(phase);
         offset += vec3<f32>(d.x * c, s, d.y * c) / k;
-        let visible = 1.0 - smoothstep(15.0, 60.0, camera_distance / wave.w);
+        let visible = 1.0 - smoothstep(10.0, 40.0, camera_distance / wave.w);
         tangent += visible * vec3<f32>(-d.x * d.x * s, d.x * c, -d.x * d.y * s);
         binormal += visible * vec3<f32>(-d.x * d.y * s, d.y * c, -d.y * d.y * s);
     }

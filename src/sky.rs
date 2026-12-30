@@ -1,6 +1,7 @@
 //! Sky dome with moving clouds, and the sun.
 
 use bevy::{
+    asset::embedded_asset,
     camera::visibility::NoFrustumCulling,
     light::NotShadowCaster,
     mesh::MeshVertexBufferLayoutRef,
@@ -9,13 +10,13 @@ use bevy::{
     render::render_resource::{
         AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
     },
-    shader::ShaderRef,
+    shader::{ShaderRef, load_shader_library},
 };
 use fastnoise_lite::FastNoiseLite;
 
 use crate::noise::TileableNoise;
 
-const SHADER: &str = "shaders/sky.wesl";
+const SHADER: &str = "embedded://rustilus/shaders/sky.wesl";
 
 /// Direction from the world to the sun.
 const SUN_DIRECTION: Vec3 = Vec3::new(0.0, 0.142, 0.99);
@@ -87,6 +88,8 @@ pub struct SkyPlugin;
 
 impl Plugin for SkyPlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "shaders/sky_color.wesl");
+        embedded_asset!(app, "shaders/sky.wesl");
         app.add_plugins(MaterialPlugin::<SkyMaterial>::default())
             .insert_resource(GlobalAmbientLight {
                 color: Color::srgb(0.859, 0.902, 0.710),
