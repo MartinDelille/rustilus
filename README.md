@@ -22,7 +22,7 @@ cargo run --release
 | F1 | Show or hide the force arrows |
 | R | Put the boat back at its start |
 
-The sheet is the rope that limits how far the boom swings. Pull it in to sail toward the wind. Ease it to sail with the wind. The blue arrow above the mast shows the wind.
+The sheet is the rope that limits how far the boom swings. Pull it in to sail toward the wind. Ease it to sail with the wind. The blue arrow above the mast shows the wind. The compass at the bottom of the screen shows the direction in which the camera looks.
 
 ## Build for the web
 
@@ -34,6 +34,14 @@ trunk serve --release
 ```
 
 `trunk build --release --public-url ./` writes the files to `dist/`.
+
+## Compass texture
+
+`src/textures/compass.png` comes from `compass.svg`. After you change the SVG file, export it again with [Inkscape](https://inkscape.org):
+
+```sh
+inkscape src/textures/compass.svg --export-type=png --export-filename=src/textures/compass.png --export-width=1024 --export-height=1024
+```
 
 ## Tests
 
@@ -57,6 +65,7 @@ The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 | `src/buoy.rs`, `src/wind.rs` | Anchored buoy, wind |
 | `src/ocean.rs`, `src/sky.rs` | Water surface, sky and sun |
 | `src/camera.rs`, `src/hud.rs` | Orbit camera, text panel and force arrows |
+| `src/compass.rs` | Ball compass |
 | `src/shaders/` | Water and sky shaders, stored inside the program |
 
 ## Deployment

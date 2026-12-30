@@ -99,7 +99,7 @@ fn orbit(
     }
 }
 
-fn follow_boat(
+pub(crate) fn follow_boat(
     time: Res<Time>,
     water_time: Res<Time<Fixed>>,
     camera: Single<(&mut OrbitCamera, &mut Transform)>,

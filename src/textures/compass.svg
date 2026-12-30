@@ -1,0 +1,99 @@
+<!-- Compass card, wrapped around a ball. Each unit is one degree across.
+     The numbers go down from left to right, because the player reads the side
+     of the ball that faces the camera, which is opposite to the bearing. -->
+<svg width="100%" height="100%" viewBox="0 0 360 360" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg"
+     font-family="Arial, sans-serif" fill="#fff" stroke="none" text-anchor="middle">
+  <rect width="360" height="180" fill="#E02C22"/>
+  <rect y="180" width="360" height="180" fill="#000"/>
+  <path d="M0 162V180" stroke="#fff"/>
+  <text transform="translate(0,157) scale(0.3,1)" font-size="36">0</text>
+  <text transform="translate(0,122) scale(0.45,1)" font-size="40" font-weight="bold">N</text>
+  <path d="M5 170V180" stroke="#fff"/>
+  <path d="M10 165V180" stroke="#fff"/>
+  <path d="M15 170V180" stroke="#fff"/>
+  <path d="M20 165V180" stroke="#fff"/>
+  <path d="M25 170V180" stroke="#fff"/>
+  <path d="M30 162V180" stroke="#fff"/>
+  <text transform="translate(30,157) scale(0.3,1)" font-size="36">330</text>
+  <path d="M35 170V180" stroke="#fff"/>
+  <path d="M40 165V180" stroke="#fff"/>
+  <path d="M45 170V180" stroke="#fff"/>
+  <path d="M50 165V180" stroke="#fff"/>
+  <path d="M55 170V180" stroke="#fff"/>
+  <path d="M60 162V180" stroke="#fff"/>
+  <text transform="translate(60,157) scale(0.3,1)" font-size="36">300</text>
+  <path d="M65 170V180" stroke="#fff"/>
+  <path d="M70 165V180" stroke="#fff"/>
+  <path d="M75 170V180" stroke="#fff"/>
+  <path d="M80 165V180" stroke="#fff"/>
+  <path d="M85 170V180" stroke="#fff"/>
+  <path d="M90 162V180" stroke="#fff"/>
+  <text transform="translate(90,157) scale(0.3,1)" font-size="36">270</text>
+  <text transform="translate(90,122) scale(0.45,1)" font-size="40" font-weight="bold">W</text>
+  <path d="M95 170V180" stroke="#fff"/>
+  <path d="M100 165V180" stroke="#fff"/>
+  <path d="M105 170V180" stroke="#fff"/>
+  <path d="M110 165V180" stroke="#fff"/>
+  <path d="M115 170V180" stroke="#fff"/>
+  <path d="M120 162V180" stroke="#fff"/>
+  <text transform="translate(120,157) scale(0.3,1)" font-size="36">240</text>
+  <path d="M125 170V180" stroke="#fff"/>
+  <path d="M130 165V180" stroke="#fff"/>
+  <path d="M135 170V180" stroke="#fff"/>
+  <path d="M140 165V180" stroke="#fff"/>
+  <path d="M145 170V180" stroke="#fff"/>
+  <path d="M150 162V180" stroke="#fff"/>
+  <text transform="translate(150,157) scale(0.3,1)" font-size="36">210</text>
+  <path d="M155 170V180" stroke="#fff"/>
+  <path d="M160 165V180" stroke="#fff"/>
+  <path d="M165 170V180" stroke="#fff"/>
+  <path d="M170 165V180" stroke="#fff"/>
+  <path d="M175 170V180" stroke="#fff"/>
+  <path d="M180 162V180" stroke="#fff"/>
+  <text transform="translate(180,157) scale(0.3,1)" font-size="36">180</text>
+  <text transform="translate(180,122) scale(0.45,1)" font-size="40" font-weight="bold">S</text>
+  <path d="M185 170V180" stroke="#fff"/>
+  <path d="M190 165V180" stroke="#fff"/>
+  <path d="M195 170V180" stroke="#fff"/>
+  <path d="M200 165V180" stroke="#fff"/>
+  <path d="M205 170V180" stroke="#fff"/>
+  <path d="M210 162V180" stroke="#fff"/>
+  <text transform="translate(210,157) scale(0.3,1)" font-size="36">150</text>
+  <path d="M215 170V180" stroke="#fff"/>
+  <path d="M220 165V180" stroke="#fff"/>
+  <path d="M225 170V180" stroke="#fff"/>
+  <path d="M230 165V180" stroke="#fff"/>
+  <path d="M235 170V180" stroke="#fff"/>
+  <path d="M240 162V180" stroke="#fff"/>
+  <text transform="translate(240,157) scale(0.3,1)" font-size="36">120</text>
+  <path d="M245 170V180" stroke="#fff"/>
+  <path d="M250 165V180" stroke="#fff"/>
+  <path d="M255 170V180" stroke="#fff"/>
+  <path d="M260 165V180" stroke="#fff"/>
+  <path d="M265 170V180" stroke="#fff"/>
+  <path d="M270 162V180" stroke="#fff"/>
+  <text transform="translate(270,157) scale(0.3,1)" font-size="36">90</text>
+  <text transform="translate(270,122) scale(0.45,1)" font-size="40" font-weight="bold">E</text>
+  <path d="M275 170V180" stroke="#fff"/>
+  <path d="M280 165V180" stroke="#fff"/>
+  <path d="M285 170V180" stroke="#fff"/>
+  <path d="M290 165V180" stroke="#fff"/>
+  <path d="M295 170V180" stroke="#fff"/>
+  <path d="M300 162V180" stroke="#fff"/>
+  <text transform="translate(300,157) scale(0.3,1)" font-size="36">60</text>
+  <path d="M305 170V180" stroke="#fff"/>
+  <path d="M310 165V180" stroke="#fff"/>
+  <path d="M315 170V180" stroke="#fff"/>
+  <path d="M320 165V180" stroke="#fff"/>
+  <path d="M325 170V180" stroke="#fff"/>
+  <path d="M330 162V180" stroke="#fff"/>
+  <text transform="translate(330,157) scale(0.3,1)" font-size="36">30</text>
+  <path d="M335 170V180" stroke="#fff"/>
+  <path d="M340 165V180" stroke="#fff"/>
+  <path d="M345 170V180" stroke="#fff"/>
+  <path d="M350 165V180" stroke="#fff"/>
+  <path d="M355 170V180" stroke="#fff"/>
+  <path d="M360 162V180" stroke="#fff"/>
+  <text transform="translate(360,157) scale(0.3,1)" font-size="36">0</text>
+  <text transform="translate(360,122) scale(0.45,1)" font-size="40" font-weight="bold">N</text>
+</svg>
