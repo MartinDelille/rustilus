@@ -1,0 +1,64 @@
+# Rustilus
+
+Rustilus is a small sailing game written in Rust with [Bevy](https://bevyengine.org). It is a new version of Nautilus, a game made with Godot.
+
+## Run the game
+
+Install [Rust](https://rustup.rs). On Linux, also install the [Bevy system dependencies](https://github.com/bevyengine/bevy/blob/main/docs/linux_dependencies.md). Then run:
+
+```sh
+cargo run --release
+```
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Left / Right, or A / D | Move the tiller. The bow turns to the opposite side. |
+| Up / Down, or W / S | Ease the sheet, or pull it in |
+| Q / E | Turn the wind |
+| Left mouse button and drag | Turn the camera |
+| Mouse wheel | Zoom |
+| F1 | Show or hide the force arrows |
+| R | Put the boat back at its start |
+
+The sheet is the rope that limits how far the boom swings. Pull it in to sail toward the wind. Ease it to sail with the wind. The blue arrow above the mast shows the wind.
+
+## Build for the web
+
+Install the WebAssembly target and [trunk](https://trunkrs.dev), which builds the page. Then start a local server:
+
+```sh
+rustup target add wasm32-unknown-unknown
+trunk serve --release
+```
+
+`trunk build --release --public-url ./` writes the files to `dist/`.
+
+## Tests
+
+```sh
+cargo test
+```
+
+`tests/sailing.rs` runs the full simulation without a window.
+
+## Code layout
+
+The simulation and the visuals are separate plugin groups in `src/lib.rs`.
+
+| Path | Content |
+|---|---|
+| `src/waves.rs` | Wave formula, shared with the water shader |
+| `src/physics.rs` | Physics engine setup and order of the simulation steps |
+| `src/buoyancy.rs` | Points of a body that the water pushes up |
+| `src/boat/` | Controls, forces, shapes and sail cloth of the boat |
+| `src/boat/tuning.rs` | All the numbers that decide how the boat sails |
+| `src/buoy.rs`, `src/wind.rs` | Anchored buoy, wind |
+| `src/ocean.rs`, `src/sky.rs` | Water surface, sky and sun |
+| `src/camera.rs`, `src/hud.rs` | Orbit camera, text panel and force arrows |
+| `src/shaders/` | Water and sky shaders, stored inside the program |
+
+## Deployment
+
+The workflow in `.github/workflows/deploy.yml` publishes the `main` branch to GitHub Pages and to itch.io. A tag creates a GitHub release. The repository needs GitHub Pages with the source "GitHub Actions", and a `BUTLER_API_KEY` secret for the itch.io game `martindelille/rustilus`.

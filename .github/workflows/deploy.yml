@@ -1,0 +1,117 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["*"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  TRUNK_VERSION: 0.22.3
+
+jobs:
+  html:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Fetch all history so origin/main is available
+      - name: Fail if any commit message contains 'wip' since main
+        run: |
+          if git log --pretty=%B origin/main..HEAD | grep -iqw 'wip'; then
+            echo "Deployment blocked: commit message contains 'wip'."
+            exit 1
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Install trunk
+        run: |
+          curl -sSfL "https://github.com/trunk-rs/trunk/releases/download/v${TRUNK_VERSION}/trunk-x86_64-unknown-linux-gnu.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin trunk
+      # Relative links work on GitHub Pages and on itch.io.
+      - run: trunk build --release --locked --public-url ./
+      - uses: actions/upload-artifact@v4
+        with:
+          name: html
+          path: dist/
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: target/release/rustilus.exe
+
+  github-pages:
+    needs: html
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: html
+          path: build/html/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/html/
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  itch-io:
+    needs: [html, windows]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        channel: [html, windows]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.channel }}
+          path: build/${{ matrix.channel }}
+      - uses: Ayowel/butler-to-itch@v1
+        with:
+          butler_key: ${{ secrets.BUTLER_API_KEY }}
+          itch_user: martindelille
+          itch_game: rustilus
+          files: |
+            ${{ matrix.channel }} build/${{ matrix.channel }}
+
+  release:
+    needs: [html, windows]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: build/
+      - name: Pack the builds
+        run: |
+          for channel in html windows; do
+            (cd "build/$channel" && zip -r "../../rustilus-$channel.zip" .)
+          done
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: rustilus-*.zip
