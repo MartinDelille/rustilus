@@ -26,7 +26,7 @@ If a commit message since `main` contains the word "wip", the CI web build fails
 
 ## Architecture
 
-`src/lib.rs` splits the game into two plugin groups. `SimulationPlugins` decides how the world moves. `VisualPlugins` only shows it. `tests/sailing.rs` runs `SimulationPlugins` alone with `MinimalPlugins`, so simulation code must work without a window, a renderer, or keyboard input. If the `ButtonInput<KeyCode>` resource does not exist, the systems that read the keyboard do not run.
+`src/lib.rs` splits the game into two plugin groups. `SimulationPlugins` decides how the world moves. `VisualPlugins` only shows it. `SavePlugin` (`src/save.rs`) is only in `main.rs`, so tests do not read or write the saved state of the user. `tests/sailing.rs` runs `SimulationPlugins` alone with `MinimalPlugins`, so simulation code must work without a window, a renderer, or keyboard input. If the `ButtonInput<KeyCode>` resource does not exist, the systems that read the keyboard do not run.
 
 Simulation plugins spawn bodies without meshes. Visual plugins add the models with observers such as `On<Add<Boat>>`. The sail cloth in `src/boat/sail.rs` is visual only: the force of the sail comes from the `Foil` model, not from the cloth.
 

@@ -57,7 +57,20 @@ impl Default for OrbitCamera {
 }
 
 impl OrbitCamera {
-    fn transform(&self) -> Transform {
+    /// `angles` holds the yaw and the pitch.
+    pub fn new(focus: Vec3, angles: Vec2, distance: f32, free: Option<Vec3>) -> Self {
+        let mut camera = Self {
+            focus,
+            yaw: angles.x,
+            pitch: angles.y,
+            distance: distance.clamp(DISTANCE_RANGE.0, DISTANCE_RANGE.1),
+            free,
+        };
+        camera.turn(0.0, 0.0);
+        camera
+    }
+
+    pub fn transform(&self) -> Transform {
         let rotation = Quat::from_euler(EulerRot::YXZ, self.yaw, self.pitch, 0.0);
         let orbit = self.focus + rotation * Vec3::Z * self.distance;
         Transform {

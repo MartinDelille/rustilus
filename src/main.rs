@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use rustilus::{SimulationPlugins, VisualPlugins};
+use rustilus::{SimulationPlugins, VisualPlugins, save::SavePlugin};
 
 fn main() {
     let mut app = App::new();
@@ -13,7 +13,7 @@ fn main() {
         }),
         ..default()
     }))
-    .add_plugins((SimulationPlugins, VisualPlugins));
+    .add_plugins((SimulationPlugins, VisualPlugins, SavePlugin));
     // A web page cannot close itself.
     if !cfg!(target_arch = "wasm32") {
         app.add_systems(Update, quit);

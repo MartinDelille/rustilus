@@ -30,6 +30,12 @@ impl Default for Helm {
 }
 
 impl Helm {
+    pub fn new(rudder: f32, sheet: f32) -> Self {
+        let mut helm = Self { rudder, sheet };
+        helm.adjust(0.0, 0.0, 0.0);
+        helm
+    }
+
     /// Moves the rudder and the sheet. Both inputs are between -1 and 1.
     fn adjust(&mut self, rudder: f32, sheet: f32, seconds: f32) {
         self.rudder =

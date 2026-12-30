@@ -13,6 +13,7 @@ pub mod island;
 pub mod noise;
 pub mod ocean;
 pub mod physics;
+pub mod save;
 pub mod sea_bed;
 pub mod sky;
 pub mod waves;

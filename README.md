@@ -27,6 +27,10 @@ cargo run --release
 
 The sheet is the rope that limits how far the boom swings. Pull it in to sail toward the wind. Ease it to sail with the wind. The blue arrow above the mast shows the wind. The compass at the bottom of the screen shows the direction in which the camera looks.
 
+## Saved state
+
+The game saves the boat, the wind and the camera every five seconds and when it quits. The next start continues from there. On Linux, the state is in `~/.config/io.github.martindelille.rustilus/state.toml`. To start again from the beginning, delete this file while the game is closed. On the web, the state is in the local storage of the browser.
+
 ## Build for the web
 
 Install the WebAssembly target and [trunk](https://trunkrs.dev), which builds the page. Then start a local server:
@@ -69,6 +73,7 @@ The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 | `src/island.rs` | Generated islands: positions, terrain, collider and model |
 | `src/sea_bed.rs` | Texture with the height of the ground around the boat, for the water shader |
 | `src/ocean.rs`, `src/sky.rs` | Water surface, sky and sun |
+| `src/save.rs` | Saves the state of the game and restores it |
 | `src/camera.rs`, `src/hud.rs` | Orbit camera and free camera, text panel and force arrows |
 | `src/compass.rs` | Ball compass |
 | `src/shaders/` | Water and sky shaders, stored inside the program |
