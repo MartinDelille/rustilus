@@ -47,15 +47,15 @@ The simulation runs in `FixedUpdate` at 60 steps per second, in the order of `Si
 
 ### Code that must stay in sync
 
-- `src/waves.rs` and `src/shaders/water.wesl` contain the same wave formula, so that the boat floats on the visible surface. `ocean.rs` sends the `WAVES` constants to the shader. The number of waves (3) is also written in `WaterSettings` in `ocean.rs`, and in the array and the loop of the shader.
+- `src/waves.rs` and `src/shaders/waves.wesl` contain the same wave formula, so that the boat floats on the visible surface. `ocean.rs` sends the `WAVES` constants to the shaders of the water and the islands. The number of waves (3) is also written in `WaveSettings` in `ocean.rs`, and in the array and the loop of the shader.
 - The search in `waves::rest_position` needs the sum of the wave steepness values to stay below 0.5.
-- The layouts of `SkyColors` and `WaterSettings` in Rust must match the structs in `sky_color.wesl` and `water.wesl`.
+- The layouts of `SkyColors`, `WaveSettings` and `WaterSettings` in Rust must match the structs in `sky_color.wesl`, `waves.wesl` and `water.wesl`.
 - `ocean::haze_range` gives the haze distances to the water shader and to the `DistanceFog` of the camera. The haze must end before `island::LOAD_DISTANCE`, or islands appear suddenly.
 - `Island::height`, `Island::triangles` and the Avian heightfield split each terrain cell along the same diagonal. The outer index of `heights` is X.
-- `ocean::follow_boat` gives the water a time that is one step late, because Avian interpolates the visible bodies between their two last steps.
+- `ocean::update_waves` gives the water a time that is one step late, because Avian interpolates the visible bodies between their two last steps.
 
 ### Assets
 
-There is no `assets/` directory. `embedded_asset!` stores shaders and textures inside the program, and the code loads them with `embedded://rustilus/...` paths. The shared shader module `sky_color.wesl` uses `load_shader_library!`. Noise textures are generated at startup (`src/noise.rs`).
+There is no `assets/` directory. `embedded_asset!` stores shaders and textures inside the program, and the code loads them with `embedded://rustilus/...` paths. The shared shader modules `sky_color.wesl` and `waves.wesl` use `load_shader_library!`. Noise textures are generated at startup (`src/noise.rs`).
 
 `Cargo.toml` disables the default features of Bevy and Avian. If a Bevy or Avian API is missing, look at the feature list first.

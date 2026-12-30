@@ -3,9 +3,7 @@ import bevy_pbr::render::mesh_functions::{get_world_from_local, mesh_position_lo
 import bevy_pbr::render::forward_io::{Vertex, decompress_vertex};
 import bevy_pbr::render::view_transformations::position_world_to_clip;
 import super::sky_color::{SkyColors, sky_gradient};
-
-const TAU = 6.283185307;
-const GRAVITY = 9.81;
+import super::waves::{WaveSettings, wave_surface};
 
 const RIPPLE_SIZE = 10.0;
 const RIPPLE_DIRECTION_1 = vec2<f32>(2.0, 0.0);
@@ -15,12 +13,8 @@ const RIPPLE_STRENGTH = 0.35;
 const RIPPLE_DISTANCE = 150.0;
 
 struct WaterSettings {
-    // For each wave: direction x, direction z, steepness, wavelength.
-    waves: array<vec4<f32>, 3>,
     deep_color: vec4<f32>,
     shallow_color: vec4<f32>,
-    // Center of the waves (x, z), wave distance, time.
-    view: vec4<f32>,
     // Distances from the camera at which the haze starts and ends.
     haze: vec4<f32>,
 }
@@ -29,6 +23,7 @@ struct WaterSettings {
 @group(3) @binding(1) var<uniform> sky: SkyColors;
 @group(3) @binding(2) var ripple_texture: texture_2d<f32>;
 @group(3) @binding(3) var ripple_sampler: sampler;
+@group(3) @binding(4) var<uniform> waves: WaveSettings;
 
 struct WaterVertex {
     @builtin(position) position: vec4<f32>,
@@ -37,55 +32,20 @@ struct WaterVertex {
     @location(1) rest: vec2<f32>,
 }
 
-struct Surface {
-    offset: vec3<f32>,
-    normal: vec3<f32>,
-}
-
-// Same formula as `waves.rs`. The normal comes from the derivatives.
-//
-// The normal ignores waves that are too small to see from `camera_distance`,
-// because they would make a moire pattern.
-fn surface(rest: vec2<f32>, camera_distance: f32) -> Surface {
-    var offset = vec3<f32>(0.0);
-    var tangent = vec3<f32>(1.0, 0.0, 0.0);
-    var binormal = vec3<f32>(0.0, 0.0, 1.0);
-    for (var i = 0; i < 3; i++) {
-        let wave = settings.waves[i];
-        let d = wave.xy;
-        let steepness = wave.z;
-        let k = TAU / wave.w;
-        let phase = k * (dot(d, rest) - sqrt(GRAVITY / k) * settings.view.w);
-        let s = steepness * sin(phase);
-        let c = steepness * cos(phase);
-        offset += vec3<f32>(d.x * c, s, d.y * c) / k;
-        let visible = 1.0 - smoothstep(10.0, 40.0, camera_distance / wave.w);
-        tangent += visible * vec3<f32>(-d.x * d.x * s, d.x * c, -d.x * d.y * s);
-        binormal += visible * vec3<f32>(-d.x * d.y * s, d.y * c, -d.y * d.y * s);
-    }
-    // The waves are full near the boat and flat far away.
-    let boat_distance = distance(rest, settings.view.xy);
-    let strength = 1.0 - smoothstep(0.4, 1.0, boat_distance / settings.view.z);
-    var out: Surface;
-    out.offset = offset * strength;
-    out.normal = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), cross(binormal, tangent), strength));
-    return out;
-}
-
 @vertex
 fn vertex(in: Vertex) -> WaterVertex {
     let local = decompress_vertex(in, in.instance_index).position;
     let world_from_local = get_world_from_local(in.instance_index);
     let rest = mesh_position_local_to_world(world_from_local, vec4<f32>(local, 1.0)).xyz;
     var out: WaterVertex;
-    out.world_position = rest + surface(rest.xz, 0.0).offset;
+    out.world_position = rest + wave_surface(waves, rest.xz, waves.view.w, 0.0).offset;
     out.rest = rest.xz;
     out.position = position_world_to_clip(out.world_position);
     return out;
 }
 
 fn ripples(point: vec2<f32>) -> vec2<f32> {
-    let shift = settings.view.w * RIPPLE_SPEED;
+    let shift = waves.view.w * RIPPLE_SPEED;
     let uv = point / RIPPLE_SIZE;
     let first = textureSampleLevel(ripple_texture, ripple_sampler,
         uv + RIPPLE_DIRECTION_1 * shift, 0.0).xy;
@@ -102,7 +62,7 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
 
     // Ripples fade with distance, because they would flicker there.
     let ripple = ripples(in.rest) * RIPPLE_STRENGTH * exp(-camera_distance / RIPPLE_DISTANCE);
-    let N = normalize(surface(in.rest, camera_distance).normal + vec3<f32>(ripple.x, 0.0, ripple.y));
+    let N = normalize(wave_surface(waves, in.rest, waves.view.w, camera_distance).normal + vec3<f32>(ripple.x, 0.0, ripple.y));
 
     var R = reflect(-V, N);
     R.y = abs(R.y);

@@ -10,7 +10,7 @@ use bevy::{
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
     render::render_resource::{AsBindGroup, ShaderType},
-    shader::ShaderRef,
+    shader::{ShaderRef, load_shader_library},
     transform::TransformSystems,
 };
 use fastnoise_lite::FastNoiseLite;
@@ -42,15 +42,34 @@ pub const MAX_HAZE_DISTANCE: f32 = 1500.0;
 /// Distance at which the haze starts, relative to its end.
 const HAZE_START: f32 = 0.2;
 
+/// The waves for the shaders. The layout matches `WaveSettings` in `waves.wesl`.
+#[derive(Resource, Debug, Clone, Copy, ShaderType)]
+pub struct WaveSettings {
+    /// For each wave: direction x, direction z, steepness, wavelength.
+    waves: [Vec4; 3],
+    /// Center of the waves (x, z), wave distance, time.
+    view: Vec4,
+}
+
+impl Default for WaveSettings {
+    fn default() -> Self {
+        let wave_to_vec4 = |wave: Wave| {
+            let direction = Vec2::from_angle(wave.angle);
+            Vec4::new(direction.x, direction.y, wave.steepness, wave.wavelength)
+        };
+        Self {
+            waves: WAVES.map(wave_to_vec4),
+            // The wave distance cannot be 0.
+            view: Vec4::Z,
+        }
+    }
+}
+
 /// The layout matches `WaterSettings` in `water.wesl`.
 #[derive(Debug, Clone, Copy, ShaderType)]
 struct WaterSettings {
-    /// For each wave: direction x, direction z, steepness, wavelength.
-    waves: [Vec4; 3],
     deep_color: Vec4,
     shallow_color: Vec4,
-    /// Center of the waves (x, z), wave distance, time.
-    view: Vec4,
     /// Distances from the camera at which the haze starts and ends.
     haze: Vec4,
 }
@@ -64,6 +83,8 @@ struct WaterMaterial {
     #[texture(2)]
     #[sampler(3)]
     ripples: Handle<Image>,
+    #[uniform(4)]
+    waves: WaveSettings,
 }
 
 impl Material for WaterMaterial {
@@ -91,10 +112,17 @@ pub struct OceanPlugin;
 
 impl Plugin for OceanPlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "shaders/waves.wesl");
         embedded_asset!(app, "shaders/water.wesl");
         app.add_plugins(MaterialPlugin::<WaterMaterial>::default())
+            .init_resource::<WaveSettings>()
             .add_systems(Startup, spawn)
-            .add_systems(PostUpdate, follow_boat.before(TransformSystems::Propagate));
+            .add_systems(
+                PostUpdate,
+                (update_waves, follow_boat)
+                    .chain()
+                    .before(TransformSystems::Propagate),
+            );
     }
 }
 
@@ -104,10 +132,6 @@ fn spawn(
     mut materials: ResMut<Assets<WaterMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    let wave_to_vec4 = |wave: Wave| {
-        let direction = Vec2::from_angle(wave.angle);
-        Vec4::new(direction.x, direction.y, wave.steepness, wave.wavelength)
-    };
     let ripples = TileableNoise::new(&ripple_noise(), 256).to_normal_map(12.0);
     commands.spawn((
         Name::new("Ocean"),
@@ -115,14 +139,13 @@ fn spawn(
         Mesh3d(meshes.add(ocean_grid())),
         MeshMaterial3d(materials.add(WaterMaterial {
             settings: WaterSettings {
-                waves: WAVES.map(wave_to_vec4),
                 deep_color: Color::srgb(0.03, 0.30, 0.42).to_linear().to_vec4(),
                 shallow_color: Color::srgb(0.0, 0.553, 0.651).to_linear().to_vec4(),
-                view: Vec4::ZERO,
                 haze: Vec4::ZERO,
             },
             sky: SkyColors::default(),
             ripples: images.add(ripples),
+            waves: WaveSettings::default(),
         })),
         NoFrustumCulling,
         NotShadowCaster,
@@ -141,12 +164,30 @@ pub fn haze_range(camera: &OrbitCamera) -> (f32, f32) {
     (end * HAZE_START, end)
 }
 
-/// Moves the grid under the boat and grows it when the camera is far away.
-fn follow_boat(
+/// Prepares the waves of this frame for the shaders.
+pub(crate) fn update_waves(
     time: Res<Time<Fixed>>,
     camera: Single<&OrbitCamera>,
     boat: Single<&Transform, With<Boat>>,
+    mut waves: ResMut<WaveSettings>,
+) {
+    // The physics engine shows bodies between their two last steps, so the water
+    // must use the same delay.
+    let time = time.elapsed_secs() - time.timestep().as_secs_f32() + time.overstep().as_secs_f32();
+    waves.view = Vec4::new(
+        boat.translation.x,
+        boat.translation.z,
+        WAVE_DISTANCE * grid_scale(&camera),
+        time,
+    );
+}
+
+/// Moves the grid under the boat and grows it when the camera is far away.
+fn follow_boat(
+    camera: Single<&OrbitCamera>,
+    boat: Single<&Transform, With<Boat>>,
     ocean: Single<(&mut Transform, &MeshMaterial3d<WaterMaterial>), (With<Ocean>, Without<Boat>)>,
+    waves: Res<WaveSettings>,
     mut materials: ResMut<Assets<WaterMaterial>>,
 ) {
     let (mut transform, material) = ocean.into_inner();
@@ -155,18 +196,9 @@ fn follow_boat(
     transform.scale = Vec3::new(scale, 1.0, scale);
 
     if let Some(mut material) = materials.get_mut(&material.0) {
-        // The physics engine shows bodies between their two last steps, so the
-        // water must use the same delay.
-        let time =
-            time.elapsed_secs() - time.timestep().as_secs_f32() + time.overstep().as_secs_f32();
-        material.settings.view = Vec4::new(
-            boat.translation.x,
-            boat.translation.z,
-            WAVE_DISTANCE * scale,
-            time,
-        );
         let (start, end) = haze_range(&camera);
         material.settings.haze = Vec4::new(start, end, 0.0, 0.0);
+        material.waves = *waves;
     }
 }
 

@@ -1,0 +1,52 @@
+// Adds wet sand and foam to the standard material of the islands.
+
+import bevy_pbr::render::mesh_view_bindings::view;
+import bevy_pbr::render::forward_io::{VertexOutput, FragmentOutput};
+import bevy_pbr::render::pbr_fragment::pbr_input_from_standard_material;
+import bevy_pbr::render::pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing};
+import super::waves::{WaveSettings, FOAM_COLOR, water_height, shore_foam};
+
+// The waves never reach the ground above this height.
+const HIGHEST_WATER = 3.0;
+// Time between two looks at the water of the past, in seconds.
+const WET_STEP = 0.7;
+const WET_STEPS = 5;
+// How fast the wet ground dries, in meters of height per second.
+const DRYING_SPEED = 0.35;
+const WET_COLOR = 0.55;
+
+@group(3) @binding(100) var<uniform> waves: WaveSettings;
+
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    var pbr_input = pbr_input_from_standard_material(in, is_front);
+
+    var foam = 0.0;
+    let ground = in.world_position.y;
+    if ground < HIGHEST_WATER {
+        let point = in.world_position.xz;
+        let time = waves.view.w;
+        let water = water_height(waves, point, time);
+
+        // Highest water of the last seconds.
+        var wet_height = water;
+        for (var i = 1; i <= WET_STEPS; i++) {
+            let age = f32(i) * WET_STEP;
+            wet_height = max(wet_height, water_height(waves, point, time - age) - age * DRYING_SPEED);
+        }
+        let dry = smoothstep(0.05, 0.35, ground - wet_height);
+        let camera_distance = distance(view.world_position, in.world_position.xyz);
+        foam = shore_foam(point, max(ground - water, 0.0), time, camera_distance);
+
+        let color = pbr_input.material.base_color.rgb * mix(WET_COLOR, 1.0, dry);
+        pbr_input.material.base_color = vec4<f32>(color, 1.0);
+        pbr_input.material.perceptual_roughness = mix(0.45, 1.0, dry);
+    }
+
+    var out: FragmentOutput;
+    out.color = apply_pbr_lighting(pbr_input);
+    // Before the haze, which also covers the foam.
+    out.color = vec4<f32>(mix(out.color.rgb, FOAM_COLOR, foam), out.color.a);
+    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    return out;
+}

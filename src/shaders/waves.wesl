@@ -1,0 +1,102 @@
+// The waves, shared by the water and the islands. Same formula as `waves.rs`.
+
+const TAU = 6.283185307;
+const GRAVITY = 9.81;
+const SEARCH_STEPS = 4;
+
+// The final color on the screen, without light or shadow. Otherwise the foam is
+// gray on the side of an island that the sun does not reach.
+const FOAM_COLOR = vec3<f32>(1.0, 1.0, 0.97);
+
+struct WaveSettings {
+    // For each wave: direction x, direction z, steepness, wavelength.
+    waves: array<vec4<f32>, 3>,
+    // Center of the waves (x, z), wave distance, time.
+    view: vec4<f32>,
+}
+
+struct Surface {
+    offset: vec3<f32>,
+    normal: vec3<f32>,
+}
+
+// Movement of the water that rests at `rest`. The normal comes from the
+// derivatives.
+//
+// The normal ignores waves that are too small to see from `camera_distance`,
+// because they would make a moire pattern.
+fn wave_surface(settings: WaveSettings, rest: vec2<f32>, time: f32, camera_distance: f32) -> Surface {
+    var offset = vec3<f32>(0.0);
+    var tangent = vec3<f32>(1.0, 0.0, 0.0);
+    var binormal = vec3<f32>(0.0, 0.0, 1.0);
+    for (var i = 0; i < 3; i++) {
+        let wave = settings.waves[i];
+        let d = wave.xy;
+        let steepness = wave.z;
+        let k = TAU / wave.w;
+        let phase = k * (dot(d, rest) - sqrt(GRAVITY / k) * time);
+        let s = steepness * sin(phase);
+        let c = steepness * cos(phase);
+        offset += vec3<f32>(d.x * c, s, d.y * c) / k;
+        let visible = 1.0 - smoothstep(10.0, 40.0, camera_distance / wave.w);
+        tangent += visible * vec3<f32>(-d.x * d.x * s, d.x * c, -d.x * d.y * s);
+        binormal += visible * vec3<f32>(-d.x * d.y * s, d.y * c, -d.y * d.y * s);
+    }
+    // The waves are full near the boat and flat far away.
+    let boat_distance = distance(rest, settings.view.xy);
+    let strength = 1.0 - smoothstep(0.4, 1.0, boat_distance / settings.view.z);
+    var out: Surface;
+    out.offset = offset * strength;
+    out.normal = normalize(mix(vec3<f32>(0.0, 1.0, 0.0), cross(binormal, tangent), strength));
+    return out;
+}
+
+// Height of the water at `point` (x, z). Same search as in `waves.rs`.
+fn water_height(settings: WaveSettings, point: vec2<f32>, time: f32) -> f32 {
+    var rest = point;
+    for (var i = 0; i < SEARCH_STEPS; i++) {
+        rest = point - wave_surface(settings, rest, time, 0.0).offset.xz;
+    }
+    return wave_surface(settings, rest, time, 0.0).offset.y;
+}
+
+fn random(cell: vec2<f32>) -> f32 {
+    let p = fract(cell * vec2<f32>(0.1031, 0.1030));
+    let q = p + dot(p, p.yx + 33.33);
+    return fract((q.x + q.y) * q.x * 7.0);
+}
+
+fn smooth_noise(point: vec2<f32>) -> f32 {
+    let cell = floor(point);
+    let f = fract(point);
+    let t = f * f * (3.0 - 2.0 * f);
+    let near = mix(random(cell), random(cell + vec2<f32>(1.0, 0.0)), t.x);
+    let far = mix(random(cell + vec2<f32>(0.0, 1.0)), random(cell + vec2<f32>(1.0, 1.0)), t.x);
+    return mix(near, far, t.y);
+}
+
+// Bright lines around dark holes, like the bubbles of foam. From 0 to 1.
+fn foam_pattern(point: vec2<f32>, time: f32) -> f32 {
+    let drift = vec2<f32>(0.25, 0.15) * time;
+    // The bend hides the square grid of the noise.
+    let bend = vec2<f32>(smooth_noise(point * 0.8 + 7.0), smooth_noise(point * 0.8 + 31.0));
+    let bent = point + 1.2 * bend;
+    let large = 1.0 - abs(2.0 * smooth_noise(bent * 1.3 + drift) - 1.0);
+    let small = 1.0 - abs(2.0 * smooth_noise(bent * 3.7 - drift) - 1.0);
+    return 0.6 * large + 0.4 * small;
+}
+
+// Amount of foam where the ground is `height` meters above or below the water.
+//
+// The foam is solid at the edge of the water, and opens into lines farther away.
+// From a large `camera_distance`, the lines are too small to see.
+fn shore_foam(point: vec2<f32>, height: f32, time: f32, camera_distance: f32) -> f32 {
+    let width = 0.25 + 0.5 * smooth_noise(point * 0.25 + 0.1 * time);
+    let spread = abs(height) / width;
+    if spread > 1.0 {
+        return 0.0;
+    }
+    let detail = 1.0 - smoothstep(40.0, 150.0, camera_distance);
+    let pattern = mix(0.5, foam_pattern(point, time), detail);
+    return smoothstep(spread - 0.12, spread + 0.12, pattern) * (1.0 - smoothstep(0.8, 1.0, spread));
+}

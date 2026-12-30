@@ -6,11 +6,21 @@
 
 use avian3d::prelude::*;
 use bevy::{
-    asset::RenderAssetUsages, mesh::PrimitiveTopology, platform::collections::HashSet, prelude::*,
+    asset::{RenderAssetUsages, embedded_asset},
+    mesh::PrimitiveTopology,
+    pbr::{ExtendedMaterial, MaterialExtension},
+    platform::collections::HashSet,
+    prelude::*,
+    render::render_resource::AsBindGroup,
+    shader::ShaderRef,
 };
 use fastnoise_lite::{FastNoiseLite, FractalType, NoiseType};
 
-use crate::{boat::Boat, physics::SimulationSet};
+use crate::{
+    boat::Boat,
+    ocean::{self, WaveSettings},
+    physics::SimulationSet,
+};
 
 /// Distance between the centers of two cells, in meters.
 const SPACING: f32 = 400.0;
@@ -321,30 +331,69 @@ pub struct IslandModelPlugin;
 
 impl Plugin for IslandModelPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<IslandMaterial>()
-            .add_observer(add_model);
+        embedded_asset!(app, "shaders/island.wesl");
+        app.add_plugins(MaterialPlugin::<IslandMaterial>::default())
+            .init_resource::<SharedMaterial>()
+            .add_observer(add_model)
+            .add_systems(PostUpdate, update_shores.after(ocean::update_waves));
+    }
+}
+
+/// The standard material, with wet sand and foam near the water.
+type IslandMaterial = ExtendedMaterial<StandardMaterial, ShoreExtension>;
+
+#[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
+struct ShoreExtension {
+    /// The first 100 bindings are for the standard material.
+    #[uniform(100)]
+    waves: WaveSettings,
+}
+
+impl MaterialExtension for ShoreExtension {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://rustilus/shaders/island.wesl".into()
+    }
+
+    fn enable_prepass() -> bool {
+        false
     }
 }
 
 /// All islands share one material. The colors are in the meshes.
 #[derive(Resource)]
-struct IslandMaterial(Handle<StandardMaterial>);
+struct SharedMaterial(Handle<IslandMaterial>);
 
-impl FromWorld for IslandMaterial {
+impl FromWorld for SharedMaterial {
     fn from_world(world: &mut World) -> Self {
-        let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
-        Self(materials.add(StandardMaterial {
-            perceptual_roughness: 1.0,
-            reflectance: 0.1,
-            ..default()
+        let mut materials = world.resource_mut::<Assets<IslandMaterial>>();
+        Self(materials.add(ExtendedMaterial {
+            base: StandardMaterial {
+                perceptual_roughness: 1.0,
+                reflectance: 0.1,
+                ..default()
+            },
+            extension: ShoreExtension {
+                waves: WaveSettings::default(),
+            },
         }))
+    }
+}
+
+/// Gives the islands the same waves as the water.
+fn update_shores(
+    waves: Res<WaveSettings>,
+    shared: Res<SharedMaterial>,
+    mut materials: ResMut<Assets<IslandMaterial>>,
+) {
+    if let Some(mut material) = materials.get_mut(&shared.0) {
+        material.extension.waves = *waves;
     }
 }
 
 fn add_model(
     added: On<Add<Island>>,
     islands: Query<&Island>,
-    material: Res<IslandMaterial>,
+    material: Res<SharedMaterial>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
