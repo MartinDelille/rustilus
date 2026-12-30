@@ -29,6 +29,12 @@ Q / E         turn the wind
 Mouse         camera
 F1            force arrows
 R             restart";
+/// A web page cannot close itself.
+const QUIT_HELP: &str = if cfg!(target_arch = "wasm32") {
+    ""
+} else {
+    "\nEsc           quit"
+};
 
 #[derive(Resource, Default)]
 struct ShowForces(bool);
@@ -89,7 +95,7 @@ fn spawn(mut commands: Commands) {
         }),
     ));
     commands.spawn((
-        Text::new(HELP),
+        Text::new(format!("{HELP}{QUIT_HELP}")),
         panel(Node {
             right: px(12),
             ..corner

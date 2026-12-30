@@ -21,6 +21,7 @@ cargo run --release
 | Mouse wheel | Zoom |
 | F1 | Show or hide the force arrows |
 | R | Put the boat back at its start |
+| Escape | Quit the game (not on the web) |
 
 The sheet is the rope that limits how far the boom swings. Pull it in to sail toward the wind. Ease it to sail with the wind. The blue arrow above the mast shows the wind. The compass at the bottom of the screen shows the direction in which the camera looks.
 
