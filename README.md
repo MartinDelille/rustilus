@@ -25,6 +25,8 @@ cargo run --release
 | R | Put the boat back at its start |
 | Escape | Quit the game (not on the web) |
 
+On a touch screen, buttons replace the list of keys. They move the tiller and the sheet, turn the wind, and put the boat back at its start. Drag one finger to turn the camera, and pinch with two fingers to zoom. On a computer with a touch screen, the buttons appear at the first touch.
+
 The sheet is the rope that limits how far the boom swings. Pull it in to sail toward the wind. Ease it to sail with the wind. The blue arrow above the mast shows the wind. The compass at the bottom of the screen shows the direction in which the camera looks.
 
 ## Saved state
@@ -76,6 +78,7 @@ The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 | `src/ocean.rs`, `src/sky.rs` | Water surface, sky and sun |
 | `src/save.rs` | Saves the state of the game and restores it |
 | `src/camera.rs`, `src/hud.rs` | Orbit camera and free camera, text panel and force arrows |
+| `src/touch.rs` | Buttons and camera gestures for touch screens |
 | `src/compass.rs` | Ball compass |
 | `src/shaders/` | Water and sky shaders, stored inside the program |
 

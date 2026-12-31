@@ -5218,6 +5218,7 @@ dependencies = [
  "avian3d",
  "bevy",
  "fastnoise-lite",
+ "web-sys",
 ]
 
 [[package]]

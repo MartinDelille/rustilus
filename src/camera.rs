@@ -104,6 +104,19 @@ impl OrbitCamera {
         self.pitch = (self.pitch + pitch).clamp(lowest, highest);
     }
 
+    /// Turns the camera when the pointer moves by `delta`, in logical pixels.
+    pub(crate) fn drag(&mut self, delta: Vec2) {
+        let turn = delta * RADIANS_PER_PIXEL;
+        self.turn(-turn.x, -turn.y);
+    }
+
+    /// Multiplies the distance to the boat by `factor`.
+    pub(crate) fn zoom(&mut self, factor: f32) {
+        if self.free.is_none() {
+            self.distance = (self.distance * factor).clamp(DISTANCE_RANGE.0, DISTANCE_RANGE.1);
+        }
+    }
+
     /// Frees the camera without moving it, or brings it back to the boat.
     fn toggle_free(&mut self, current: &Transform) {
         if self.free.take().is_none() {
@@ -191,16 +204,14 @@ fn orbit(
     scroll: Res<AccumulatedMouseScroll>,
 ) {
     if buttons.pressed(MouseButton::Left) && motion.delta != Vec2::ZERO {
-        let turn = motion.delta * RADIANS_PER_PIXEL;
-        camera.turn(-turn.x, -turn.y);
+        camera.drag(motion.delta);
     }
-    if scroll.delta.y != 0.0 && camera.free.is_none() {
+    if scroll.delta.y != 0.0 {
         let lines = match scroll.unit {
             MouseScrollUnit::Line => scroll.delta.y,
             MouseScrollUnit::Pixel => scroll.delta.y / PIXELS_PER_LINE,
         };
-        let zoom = (-lines * ZOOM_PER_LINE).exp();
-        camera.distance = (camera.distance * zoom).clamp(DISTANCE_RANGE.0, DISTANCE_RANGE.1);
+        camera.zoom((-lines * ZOOM_PER_LINE).exp());
     }
 }
 

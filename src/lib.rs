@@ -16,6 +16,7 @@ pub mod physics;
 pub mod save;
 pub mod sea_bed;
 pub mod sky;
+pub mod touch;
 pub mod wake;
 pub mod waves;
 pub mod wind;
@@ -54,5 +55,6 @@ impl PluginGroup for VisualPlugins {
             .add(boat::model::BoatModelPlugin)
             .add(boat::sail::SailPlugin)
             .add(hud::HudPlugin)
+            .add(touch::TouchPlugin)
     }
 }

@@ -47,7 +47,11 @@ struct ShowForces(bool);
 struct ForceArrows;
 
 #[derive(Component)]
-struct StatusText;
+pub(crate) struct StatusText;
+
+/// The list of the keys.
+#[derive(Component)]
+pub(crate) struct HelpPanel;
 
 pub struct HudPlugin;
 
@@ -98,6 +102,7 @@ fn spawn(mut commands: Commands) {
         }),
     ));
     commands.spawn((
+        HelpPanel,
         Text::new(format!("{HELP}{QUIT_HELP}")),
         panel(Node {
             right: px(12),

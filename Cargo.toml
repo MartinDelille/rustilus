@@ -8,6 +8,9 @@ avian3d = { version = "0.8", default-features = false, features = ["3d", "parry-
 bevy = { version = "0.20.1", default-features = false, features = ["3d", "bevy_settings", "ui"] }
 fastnoise-lite = "1.1"
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "0.3", features = ["MediaQueryList", "Window"] }
+
 # Game code stays quick to compile, dependencies run at full speed.
 [profile.dev]
 opt-level = 1
