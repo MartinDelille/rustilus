@@ -13,6 +13,7 @@ pub mod island;
 pub mod noise;
 pub mod ocean;
 pub mod physics;
+pub mod quality;
 pub mod save;
 pub mod sea_bed;
 pub mod sky;
@@ -44,6 +45,8 @@ pub struct VisualPlugins;
 impl PluginGroup for VisualPlugins {
     fn build(self) -> PluginGroupBuilder {
         PluginGroupBuilder::start::<Self>()
+            // The other plugins need to know the quality.
+            .add(quality::QualityPlugin)
             .add(sky::SkyPlugin)
             .add(sea_bed::SeaBedPlugin)
             .add(wake::WakePlugin)

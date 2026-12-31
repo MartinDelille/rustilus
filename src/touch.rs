@@ -57,14 +57,14 @@ impl Plugin for TouchPlugin {
 
 /// True if a finger is the main way to point at the screen.
 #[cfg(target_arch = "wasm32")]
-fn is_touch_device() -> bool {
+pub(crate) fn is_touch_device() -> bool {
     web_sys::window()
         .and_then(|window| window.match_media("(pointer: coarse)").ok().flatten())
         .is_some_and(|query| query.matches())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn is_touch_device() -> bool {
+pub(crate) fn is_touch_device() -> bool {
     cfg!(any(target_os = "android", target_os = "ios"))
 }
 

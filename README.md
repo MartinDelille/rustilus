@@ -80,6 +80,7 @@ The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 | `src/ocean.rs`, `src/sky.rs` | Water surface, sky and sun |
 | `src/save.rs` | Saves the state of the game and restores it |
 | `src/camera.rs`, `src/hud.rs` | Orbit camera and free camera, text panel and force arrows |
+| `src/quality.rs` | Simpler graphics for phones, and a 3D resolution that follows the frame rate |
 | `src/touch.rs` | Buttons and camera gestures for touch screens |
 | `src/compass.rs` | Ball compass |
 | `index.html`, `loading.js` | Web page and its loading screen |

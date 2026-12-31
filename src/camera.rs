@@ -11,6 +11,7 @@ use crate::{
     boat::Boat,
     island::{Ground, IslandLoader},
     ocean,
+    quality::GraphicsQuality,
     sky::SkyColors,
     waves,
 };
@@ -146,10 +147,14 @@ impl Plugin for OrbitCameraPlugin {
     }
 }
 
-fn spawn(mut commands: Commands) {
+fn spawn(mut commands: Commands, quality: Res<GraphicsQuality>) {
     let orbit = OrbitCamera::default();
     commands.spawn((
         Camera3d::default(),
+        match *quality {
+            GraphicsQuality::High => Msaa::Sample4,
+            GraphicsQuality::Low => Msaa::Off,
+        },
         // The sky and water shaders compute the final colors.
         Tonemapping::None,
         DebandDither::Disabled,

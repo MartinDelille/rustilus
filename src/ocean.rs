@@ -20,6 +20,7 @@ use crate::{
     boat::Boat,
     camera::OrbitCamera,
     noise::TileableNoise,
+    quality::GraphicsQuality,
     sea_bed::SeaBedMap,
     sky::SkyColors,
     wake::WakeSettings,
@@ -30,8 +31,6 @@ const SHADER: &str = "embedded://rustilus/shaders/water.wesl";
 
 /// Distance from the center of the grid to its edge, before scaling.
 const HALF_SIZE: f32 = 600.0;
-/// Number of cells from the center of the grid to its edge.
-const HALF_CELLS: i32 = 200;
 /// Size of the cells at the center, relative to a regular grid.
 const CENTER_DENSITY: f32 = 0.15;
 /// Distance from the boat at which the waves are flat, before scaling.
@@ -147,12 +146,17 @@ fn spawn(
     mut materials: ResMut<Assets<WaterMaterial>>,
     mut images: ResMut<Assets<Image>>,
     sea_bed: Res<SeaBedMap>,
+    quality: Res<GraphicsQuality>,
 ) {
+    let half_cells = match *quality {
+        GraphicsQuality::High => 200,
+        GraphicsQuality::Low => 100,
+    };
     let ripples = TileableNoise::new(&ripple_noise(), 256).to_normal_map(12.0);
     commands.spawn((
         Name::new("Ocean"),
         Ocean,
-        Mesh3d(meshes.add(ocean_grid())),
+        Mesh3d(meshes.add(ocean_grid(half_cells))),
         MeshMaterial3d(materials.add(WaterMaterial {
             settings: WaterSettings {
                 deep_color: Color::srgb(0.03, 0.30, 0.42).to_linear().to_vec4(),
@@ -227,15 +231,16 @@ fn follow_boat(
     }
 }
 
-fn ocean_grid() -> Mesh {
+/// `half_cells` is the number of cells from the center of the grid to its edge.
+fn ocean_grid(half_cells: i32) -> Mesh {
     let coordinate = |index: i32| {
-        let u = index as f32 / HALF_CELLS as f32;
+        let u = index as f32 / half_cells as f32;
         HALF_SIZE * u * (CENTER_DENSITY + (1.0 - CENTER_DENSITY) * u.powi(4))
     };
-    let side = (2 * HALF_CELLS + 1) as u32;
-    let positions: Vec<[f32; 3]> = (-HALF_CELLS..=HALF_CELLS)
+    let side = (2 * half_cells + 1) as u32;
+    let positions: Vec<[f32; 3]> = (-half_cells..=half_cells)
         .flat_map(|row| {
-            (-HALF_CELLS..=HALF_CELLS).map(move |column| [coordinate(column), 0.0, coordinate(row)])
+            (-half_cells..=half_cells).map(move |column| [coordinate(column), 0.0, coordinate(row)])
         })
         .collect();
     let indices = (0..side - 1)

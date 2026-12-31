@@ -3,7 +3,7 @@
 use bevy::{
     asset::embedded_asset,
     camera::visibility::NoFrustumCulling,
-    light::NotShadowCaster,
+    light::{DirectionalLightShadowMap, NotShadowCaster},
     mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
@@ -14,7 +14,7 @@ use bevy::{
 };
 use fastnoise_lite::FastNoiseLite;
 
-use crate::noise::TileableNoise;
+use crate::{noise::TileableNoise, quality::GraphicsQuality};
 
 const SHADER: &str = "embedded://rustilus/shaders/sky.wesl";
 
@@ -112,7 +112,14 @@ fn spawn(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<SkyMaterial>>,
     mut images: ResMut<Assets<Image>>,
+    quality: Res<GraphicsQuality>,
 ) {
+    commands.insert_resource(DirectionalLightShadowMap {
+        size: match *quality {
+            GraphicsQuality::High => 2048,
+            GraphicsQuality::Low => 1024,
+        },
+    });
     let clouds = TileableNoise::new(&cloud_noise(), 512).to_image();
     commands.spawn((
         Name::new("Sky"),
