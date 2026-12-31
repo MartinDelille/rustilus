@@ -30,11 +30,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let time = waves.view.w;
         let water = water_height(waves, sea_bed_texture, sea_bed_sampler, point, time);
 
-        // Highest water of the last seconds.
+        // Highest water of the last seconds. The search is slow, and the ground
+        // under the water is always wet.
         var wet_height = water;
-        for (var i = 1; i <= WET_STEPS; i++) {
-            let age = f32(i) * WET_STEP;
-            wet_height = max(wet_height, water_height(waves, sea_bed_texture, sea_bed_sampler, point, time - age) - age * DRYING_SPEED);
+        if ground > water {
+            for (var i = 1; i <= WET_STEPS; i++) {
+                let age = f32(i) * WET_STEP;
+                wet_height = max(wet_height, water_height(waves, sea_bed_texture, sea_bed_sampler, point, time - age) - age * DRYING_SPEED);
+            }
         }
         let dry = smoothstep(0.05, 0.35, ground - wet_height);
         let camera_distance = distance(view.world_position, in.world_position.xyz);

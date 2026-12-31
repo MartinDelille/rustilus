@@ -46,6 +46,9 @@ const HILL_NOISE: f32 = 0.25;
 /// Height of the sea bed around the islands. The keel does not reach it, even
 /// between two waves.
 pub const SEA_BED: f32 = -8.0;
+/// The model has no ground below this height, because the opaque water always
+/// hides it. The lowest wave trough is above it.
+const HIDDEN_GROUND: f32 = -2.5;
 /// Heights between which the ground becomes a beach or a cliff.
 const SHORE: (f32, f32) = (-2.0, 3.0);
 /// Slope of the ground there, relative to the slope without them.
@@ -486,7 +489,8 @@ fn add_model(
 fn terrain_mesh(island: &Island) -> Mesh {
     let mut positions = Vec::new();
     let mut colors = Vec::new();
-    for triangle in island.triangles() {
+    let is_visible = |triangle: &[Vec3; 3]| triangle.iter().any(|p| p.y > HIDDEN_GROUND);
+    for triangle in island.triangles().filter(is_visible) {
         let color = ground_color(triangle).to_linear().to_f32_array();
         positions.extend(triangle);
         colors.extend([color; 3]);
@@ -522,7 +526,10 @@ fn ground_color([a, b, c]: [Vec3; 3]) -> Color {
 
 #[cfg(test)]
 mod tests {
+    use std::f32::consts::TAU;
+
     use super::*;
+    use crate::waves::WAVES;
 
     /// Some islands around the start of a world.
     fn islands(seed: u64) -> Vec<Island> {
@@ -565,6 +572,21 @@ mod tests {
             }
             let peak = island.heights.iter().flatten().copied().fold(0.0, f32::max);
             assert!(peak > 2.1, "peak of {peak} m");
+        }
+    }
+
+    #[test]
+    fn the_model_only_leaves_out_ground_that_the_water_hides() {
+        let lowest_trough: f32 = -WAVES
+            .iter()
+            .map(|wave| wave.steepness * wave.wavelength / TAU)
+            .sum::<f32>();
+        assert!(HIDDEN_GROUND < lowest_trough);
+
+        for island in islands(1) {
+            let all = island.triangles().count();
+            let shown = terrain_mesh(&island).count_vertices() / 3;
+            assert!(shown > 0 && shown < all, "{shown} of {all} triangles");
         }
     }
 
