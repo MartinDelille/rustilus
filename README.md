@@ -42,6 +42,8 @@ rustup target add wasm32-unknown-unknown
 trunk serve --release
 ```
 
+`make web` does the same on port 8021, and also accepts connections from the local network, for example from a phone. `make web-debug` builds faster, but the game is too slow for a phone.
+
 `trunk build --release --public-url ./` writes the files to `dist/`.
 
 ## Compass texture
