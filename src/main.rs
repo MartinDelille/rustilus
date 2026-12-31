@@ -1,5 +1,11 @@
+use std::time::Duration;
+
 use bevy::prelude::*;
 use rustilus::{SimulationPlugins, VisualPlugins, save::SavePlugin};
+
+/// After a slow frame, the simulation catches up by at most this time. More
+/// steps would make the next frame slow too.
+const LONGEST_CATCH_UP: Duration = Duration::from_millis(100);
 
 fn main() {
     let mut app = App::new();
@@ -13,7 +19,8 @@ fn main() {
         }),
         ..default()
     }))
-    .add_plugins((SimulationPlugins, VisualPlugins, SavePlugin));
+    .add_plugins((SimulationPlugins, VisualPlugins, SavePlugin))
+    .insert_resource(Time::<Virtual>::from_max_delta(LONGEST_CATCH_UP));
     // A web page cannot close itself.
     if !cfg!(target_arch = "wasm32") {
         app.add_systems(Update, quit);
