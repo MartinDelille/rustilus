@@ -3,7 +3,7 @@ import bevy_pbr::render::mesh_functions::{get_world_from_local, mesh_position_lo
 import bevy_pbr::render::forward_io::{Vertex, decompress_vertex};
 import bevy_pbr::render::view_transformations::position_world_to_clip;
 import super::sky_color::{SkyColors, sky_gradient};
-import super::waves::{WaveSettings, SEA_BED, FOAM_COLOR, WAVE_COUNT, wave_surface, ground_height, shore_foam, foam_pattern, smooth_noise};
+import super::waves::{WaveSettings, SEA_BED, FOAM_COLOR, WAVE_COUNT, wave_offset, wave_normal, ground_height, shore_foam, foam_pattern, smooth_noise};
 
 // Two layers of ripples. Their sizes have no simple ratio and the second layer
 // is rotated, so that the repeated texture is not visible.
@@ -16,6 +16,8 @@ const RIPPLE_VELOCITY_1 = vec2<f32>(0.5, 0.0);
 const RIPPLE_VELOCITY_2 = vec2<f32>(0.0, 0.25);
 const RIPPLE_STRENGTH = 0.35;
 const RIPPLE_DISTANCE = 150.0;
+// The ripples are too weak to see from this distance.
+const LAST_RIPPLES = 6.0 * RIPPLE_DISTANCE;
 
 // How fast the water hides the sand, per meter of depth.
 const SAND_FADE = 0.9;
@@ -68,7 +70,7 @@ fn vertex(in: Vertex) -> WaterVertex {
     let rest = mesh_position_local_to_world(world_from_local, vec4<f32>(local, 1.0)).xyz;
     var out: WaterVertex;
     let ground = ground_height(waves, sea_bed_texture, sea_bed_sampler, rest.xz);
-    out.world_position = rest + wave_surface(waves, rest.xz, waves.view.w, ground, 0.0, WAVE_COUNT).offset;
+    out.world_position = rest + wave_offset(waves, rest.xz, waves.view.w, ground, WAVE_COUNT);
     out.rest = rest.xz;
     out.position = position_world_to_clip(out.world_position);
     return out;
@@ -147,10 +149,19 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
     let camera_distance = length(to_camera);
     let V = to_camera / camera_distance;
 
+    // The water blends into the sky at the horizon.
+    let haze = smoothstep(settings.haze.x, settings.haze.y, camera_distance);
+    if haze >= 1.0 {
+        return vec4<f32>(sky.horizon.rgb, 1.0);
+    }
+
     // Ripples fade with distance, because they would flicker there.
-    let ripple = ripples(in.rest) * gusts(in.rest) * RIPPLE_STRENGTH * exp(-camera_distance / RIPPLE_DISTANCE);
+    var ripple = vec2<f32>(0.0);
+    if camera_distance < LAST_RIPPLES {
+        ripple = ripples(in.rest) * gusts(in.rest) * RIPPLE_STRENGTH * exp(-camera_distance / RIPPLE_DISTANCE);
+    }
     let rest_ground = ground_height(waves, sea_bed_texture, sea_bed_sampler, in.rest);
-    let N = normalize(wave_surface(waves, in.rest, waves.view.w, rest_ground, camera_distance, WAVE_COUNT).normal + vec3<f32>(ripple.x, 0.0, ripple.y));
+    let N = normalize(wave_normal(waves, in.rest, waves.view.w, rest_ground, camera_distance) + vec3<f32>(ripple.x, 0.0, ripple.y));
 
     var R = reflect(-V, N);
     R.y = abs(R.y);
@@ -178,8 +189,6 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
     );
     color = mix(color, FOAM_COLOR, foam);
 
-    // The water blends into the sky at the horizon.
-    let haze = smoothstep(settings.haze.x, settings.haze.y, camera_distance);
     color = mix(color, sky.horizon.rgb, haze);
     return vec4<f32>(color, 1.0);
 }
