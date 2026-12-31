@@ -66,6 +66,7 @@ fn update_map(
     camera: Single<&OrbitCamera>,
     islands: Query<&Island>,
     new_islands: Query<&Island, Added<Island>>,
+    mut removed: RemovedComponents<Island>,
     mut map: ResMut<SeaBedMap>,
     mut images: ResMut<Assets<Image>>,
 ) {
@@ -74,7 +75,9 @@ fn update_map(
     let is_new = new_islands
         .iter()
         .any(|island| island.center().distance(map.center) < SIZE);
-    if !is_new && center.distance(map.center) < UPDATE_DISTANCE {
+    // An island that disappears is off the map, unless all of them do.
+    let is_empty = removed.read().count() > 0 && islands.is_empty();
+    if !is_new && !is_empty && center.distance(map.center) < UPDATE_DISTANCE {
         return;
     }
     // Whole pixels, so that the shores do not change when the map moves.

@@ -56,6 +56,10 @@ The simulation runs in `FixedUpdate` at 60 steps per second, in the order of `Si
 
 `src/quality.rs` chooses `GraphicsQuality::Low` when a finger is the main pointer. The water grid, the shadows and the edge smoothing are then simpler. The 3D camera draws into an image instead of the window, and a `Camera2d` shows this image behind the interface. The size of the image follows the frame rate.
 
+### Debug panel
+
+`src/debug/mod.rs` has the panel that F3 opens. To switch a new part of the game off, add a variant to `Switch`. If the part is an entity, put this component on it, and the panel hides it. The systems of the sail cloth and of the status text do no work while their entity is hidden. `src/debug/timing.rs` measures the schedules with a small schedule before and after each one.
+
 ### Code that must stay in sync
 
 - `src/waves.rs` and `src/shaders/waves.wesl` contain the same wave formula, so that the boat floats on the visible surface. `ocean.rs` sends the `WAVES` constants to the shaders of the water and the islands. The length of `WAVES` (8) is also written as `WAVE_COUNT` in `waves.wesl`.

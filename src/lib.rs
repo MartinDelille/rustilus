@@ -8,6 +8,7 @@ pub mod buoy;
 pub mod buoyancy;
 pub mod camera;
 pub mod compass;
+pub mod debug;
 pub mod hud;
 pub mod island;
 pub mod noise;
@@ -59,5 +60,6 @@ impl PluginGroup for VisualPlugins {
             .add(boat::sail::SailPlugin)
             .add(hud::HudPlugin)
             .add(touch::TouchPlugin)
+            .add(debug::DebugPlugin)
     }
 }

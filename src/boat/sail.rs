@@ -14,7 +14,7 @@ use super::{
     dynamics::{BoatForces, Boom},
     tuning::BoatTuning,
 };
-use crate::physics::SimulationSet;
+use crate::{debug::Switch, physics::SimulationSet};
 
 /// Number of cells along the mast and along the boom.
 const CELLS: usize = 12;
@@ -171,6 +171,7 @@ fn add_sail(
     let cloth = Cloth::new(&tuning, Boom::default().direction());
     commands.spawn((
         Name::new("Sail"),
+        Switch::Sail,
         Mesh3d(meshes.add(cloth_mesh(&cloth))),
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color: Color::srgb(0.95, 0.94, 0.9),
@@ -190,9 +191,12 @@ fn move_cloth(
     time: Res<Time>,
     tuning: Res<BoatTuning>,
     boats: Query<(&Boom, &BoatForces)>,
-    mut cloths: Query<(&mut Cloth, &ChildOf)>,
+    mut cloths: Query<(&mut Cloth, &ChildOf, &Visibility)>,
 ) {
-    for (mut cloth, parent) in &mut cloths {
+    for (mut cloth, parent, visibility) in &mut cloths {
+        if *visibility == Visibility::Hidden {
+            continue;
+        }
         let Ok((boom, forces)) = boats.get(parent.parent()) else {
             continue;
         };
@@ -202,8 +206,11 @@ fn move_cloth(
     }
 }
 
-fn update_mesh(cloths: Query<(&Cloth, &Mesh3d)>, mut meshes: ResMut<Assets<Mesh>>) {
-    for (cloth, mesh) in &cloths {
+fn update_mesh(cloths: Query<(&Cloth, &Mesh3d, &Visibility)>, mut meshes: ResMut<Assets<Mesh>>) {
+    for (cloth, mesh, visibility) in &cloths {
+        if *visibility == Visibility::Hidden {
+            continue;
+        }
         if let Some(mut mesh) = meshes.get_mut(&mesh.0) {
             mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, cloth.positions.clone());
             mesh.compute_normals();

@@ -11,7 +11,10 @@ use bevy::{
 };
 use std::f32::consts::FRAC_PI_2;
 
-use crate::camera::{OrbitCamera, follow_boat};
+use crate::{
+    camera::{OrbitCamera, follow_boat},
+    debug::Switch,
+};
 
 const TEXTURE: &str = "embedded://rustilus/textures/compass.png";
 
@@ -97,6 +100,7 @@ fn attach(
 ) {
     commands.spawn((
         Name::new("Compass"),
+        Switch::Compass,
         Compass::default(),
         Mesh3d(meshes.add(Sphere::new(RADIUS).mesh().uv(64, 32))),
         MeshMaterial3d(materials.add(StandardMaterial {
@@ -113,6 +117,7 @@ fn attach(
     ));
     commands.spawn((
         Name::new("Compass mark"),
+        Switch::Compass,
         Mesh3d(meshes.add(Cuboid::new(0.0025, 0.022, 0.0025))),
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color: Color::srgb(1.0, 0.85, 0.1),
@@ -126,6 +131,7 @@ fn attach(
     ));
     commands.spawn((
         Name::new("Compass lamp"),
+        Switch::Compass,
         PointLight {
             intensity: LAMP_INTENSITY,
             range: LAMP_RANGE,

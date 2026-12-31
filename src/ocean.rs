@@ -19,6 +19,7 @@ use fastnoise_lite::FastNoiseLite;
 use crate::{
     boat::Boat,
     camera::OrbitCamera,
+    debug::Switch,
     noise::TileableNoise,
     quality::GraphicsQuality,
     sea_bed::SeaBedMap,
@@ -155,6 +156,7 @@ fn spawn(
     let ripples = TileableNoise::new(&ripple_noise(), 256).to_normal_map(12.0);
     commands.spawn((
         Name::new("Ocean"),
+        Switch::Water,
         Ocean,
         Mesh3d(meshes.add(ocean_grid(half_cells))),
         MeshMaterial3d(materials.add(WaterMaterial {

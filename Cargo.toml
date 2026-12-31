@@ -9,7 +9,7 @@ bevy = { version = "0.20.1", default-features = false, features = ["3d", "bevy_s
 fastnoise-lite = "1.1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { version = "0.3", features = ["Document", "Element", "MediaQueryList", "Window"] }
+web-sys = { version = "0.3", features = ["Document", "Element", "Location", "MediaQueryList", "Window"] }
 
 # Game code stays quick to compile, dependencies run at full speed.
 [profile.dev]

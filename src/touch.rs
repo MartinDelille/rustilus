@@ -12,6 +12,7 @@ use bevy::{
 
 use crate::{
     camera::OrbitCamera,
+    debug::{DebugPanel, is_in_address},
     hud::{HelpPanel, StatusText},
 };
 
@@ -113,7 +114,7 @@ fn show_controls(
             button("Sheet\nease", KeyCode::ArrowUp, large),
         ],
     ));
-    commands.spawn((
+    let mut small_buttons = commands.spawn((
         Node {
             right: px(MARGIN),
             top: px(MARGIN),
@@ -126,6 +127,9 @@ fn show_controls(
             button("Restart", KeyCode::KeyR, small),
         ],
     ));
+    if is_in_address() {
+        small_buttons.with_child(button("Debug", KeyCode::F3, small));
+    }
 }
 
 fn button(label: &str, key: KeyCode, size: Vec2) -> impl Bundle {
@@ -168,10 +172,15 @@ fn hold_keys(
     window: Single<&Window>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut buttons: Query<(&mut TouchButton, &mut BackgroundColor, ButtonArea)>,
+    panels: Query<ButtonArea, With<DebugPanel>>,
 ) {
     let scale = window.scale_factor();
+    // The debug panel can cover some buttons.
+    let is_on_panel = |touch: &Touch| panels.iter().any(|area| started_on(touch, scale, area));
     for (mut button, mut color, area) in &mut buttons {
-        let is_held = touches.iter().any(|touch| started_on(touch, scale, area));
+        let is_held = touches
+            .iter()
+            .any(|touch| started_on(touch, scale, area) && !is_on_panel(touch));
         if is_held == button.is_held {
             continue;
         }
@@ -189,7 +198,7 @@ fn hold_keys(
 fn move_camera(
     touches: Res<Touches>,
     window: Single<&Window>,
-    buttons: Query<ButtonArea, With<TouchButton>>,
+    buttons: Query<ButtonArea, Or<(With<TouchButton>, With<DebugPanel>)>>,
     mut camera: Single<&mut OrbitCamera>,
 ) {
     let scale = window.scale_factor();

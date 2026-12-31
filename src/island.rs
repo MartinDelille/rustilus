@@ -74,11 +74,16 @@ const UPDATE_DISTANCE: f32 = 50.0;
 #[derive(Resource, Debug, Clone, Copy)]
 pub struct Archipelago {
     pub seed: u64,
+    /// False for an empty sea.
+    pub has_islands: bool,
 }
 
 impl Default for Archipelago {
     fn default() -> Self {
-        Self { seed: 1 }
+        Self {
+            seed: 1,
+            has_islands: true,
+        }
     }
 }
 
@@ -311,7 +316,12 @@ pub struct IslandPlugin;
 impl Plugin for IslandPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Archipelago>()
-            .add_systems(FixedUpdate, update_islands.in_set(SimulationSet::Effects));
+            .add_systems(FixedUpdate, update_islands.in_set(SimulationSet::Effects))
+            // Also while the simulation is paused.
+            .add_systems(
+                Update,
+                update_islands.run_if(resource_changed::<Archipelago>),
+            );
     }
 }
 
@@ -342,7 +352,7 @@ fn update_islands(
     mut loaders: Query<(&Transform, &mut IslandLoader)>,
     islands: Query<(Entity, &Island)>,
 ) {
-    let mut has_moved = false;
+    let mut has_moved = archipelago.is_changed();
     let mut positions = Vec::new();
     for (transform, mut loader) in &mut loaders {
         let position = transform.translation.xz();
@@ -350,6 +360,13 @@ fn update_islands(
         positions.push(position);
     }
     if !has_moved {
+        return;
+    }
+
+    if !archipelago.has_islands {
+        for (entity, _) in &islands {
+            commands.entity(entity).despawn();
+        }
         return;
     }
 
@@ -509,7 +526,7 @@ mod tests {
 
     /// Some islands around the start of a world.
     fn islands(seed: u64) -> Vec<Island> {
-        Archipelago { seed }.islands_near(Vec2::ZERO, 700.0)
+        Archipelago { seed, ..default() }.islands_near(Vec2::ZERO, 700.0)
     }
 
     #[test]

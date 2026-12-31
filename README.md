@@ -22,12 +22,21 @@ cargo run --release
 | F | Free the camera, or bring it back to the boat |
 | W / A / S / D | Move the free camera in the direction of the view. Hold Shift to go faster. |
 | F1 | Show or hide the force arrows |
+| F3 | Open or close the debug panel |
 | R | Put the boat back at its start |
 | Escape | Quit the game (not on the web) |
 
 On a touch screen, buttons replace the list of keys. They move the tiller and the sheet, turn the wind, and put the boat back at its start. Drag one finger to turn the camera, and pinch with two fingers to zoom. On a computer with a touch screen, the buttons appear at the first touch.
 
 The sheet is the rope that limits how far the boom swings. Pull it in to sail toward the wind. Ease it to sail with the wind. The blue arrow above the mast shows the wind. The compass at the bottom of the screen shows the direction in which the camera looks.
+
+## Debug panel
+
+The debug panel helps to find what makes the game slow. Press F3 to open it. On the web, you can also add `?debug` to the address, for example on a phone. A Debug button then opens and closes the panel on a touch screen.
+
+The first buttons change the direction and the speed of the wind. The other buttons switch parts of the game off: the simulation, the islands, the water, the sky, the shadows, the sail cloth, the compass, the status text, the smooth edges and VSync. VSync makes the game wait for the screen, so switch it off to see the real frame rate. Browsers do not allow this.
+
+The table shows the mean time of each part of a frame, in milliseconds. On the desktop, the rendering has its own thread, so its time is not part of the main thread. The second table shows each render pass. The time on the graphics card is only available with Vulkan and DirectX 12. On the web, the second table exists only with `?debug`.
 
 ## Saved state
 
@@ -81,6 +90,7 @@ The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 | `src/save.rs` | Saves the state of the game and restores it |
 | `src/camera.rs`, `src/hud.rs` | Orbit camera and free camera, text panel and force arrows |
 | `src/quality.rs` | Simpler graphics for phones, and a 3D resolution that follows the frame rate |
+| `src/debug/` | Debug panel: switches for parts of the game, and time of each part of a frame |
 | `src/touch.rs` | Buttons and camera gestures for touch screens |
 | `src/compass.rs` | Ball compass |
 | `index.html`, `loading.js` | Web page and its loading screen |

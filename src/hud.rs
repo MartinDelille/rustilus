@@ -14,10 +14,11 @@ use crate::{
         dynamics::{BoatForces, ForceKind},
         tuning::BoatTuning,
     },
+    debug::Switch,
     wind::Wind,
 };
 
-const KNOTS_PER_METER_PER_SECOND: f32 = 1.944;
+pub(crate) const KNOTS_PER_METER_PER_SECOND: f32 = 1.944;
 /// Length of the force arrows, in meters per newton.
 const FORCE_SCALE: f32 = 0.005;
 const WIND_SCALE: f32 = 0.5;
@@ -31,6 +32,7 @@ F             free camera
 W A S D       move the free camera
 Shift         faster
 F1            force arrows
+F3            debug panel
 R             restart";
 /// A web page cannot close itself.
 const QUIT_HELP: &str = if cfg!(target_arch = "wasm32") {
@@ -95,6 +97,7 @@ fn spawn(mut commands: Commands) {
     };
     commands.spawn((
         StatusText,
+        Switch::Status,
         Text::default(),
         panel(Node {
             left: px(12),
@@ -113,7 +116,7 @@ fn spawn(mut commands: Commands) {
 
 /// Compass angle of a horizontal direction, in whole degrees from 0 to 359.
 /// North is -Z.
-fn bearing(direction: Vec3) -> i32 {
+pub(crate) fn bearing(direction: Vec3) -> i32 {
     let degrees = direction.x.atan2(-direction.z).to_degrees();
     (degrees.round() as i32).rem_euclid(360)
 }
@@ -122,8 +125,12 @@ fn update_status(
     diagnostics: Res<DiagnosticsStore>,
     wind: Res<Wind>,
     boat: Single<(&Transform, &LinearVelocity, &Helm, &BoatForces), With<Boat>>,
-    mut text: Single<&mut Text, With<StatusText>>,
+    status: Single<(&mut Text, &Visibility), With<StatusText>>,
 ) {
+    let (mut text, visibility) = status.into_inner();
+    if *visibility == Visibility::Hidden {
+        return;
+    }
     let (transform, velocity, helm, forces) = *boat;
     let bow = transform.rotation * Vec3::X;
     let speed = velocity.dot(bow) * KNOTS_PER_METER_PER_SECOND;

@@ -14,7 +14,7 @@ use bevy::{
 };
 use fastnoise_lite::FastNoiseLite;
 
-use crate::{noise::TileableNoise, quality::GraphicsQuality};
+use crate::{debug::Switch, noise::TileableNoise, quality::GraphicsQuality};
 
 const SHADER: &str = "embedded://rustilus/shaders/sky.wesl";
 
@@ -123,6 +123,7 @@ fn spawn(
     let clouds = TileableNoise::new(&cloud_noise(), 512).to_image();
     commands.spawn((
         Name::new("Sky"),
+        Switch::Sky,
         Mesh3d(meshes.add(Sphere::new(1.0).mesh().ico(4).unwrap())),
         MeshMaterial3d(materials.add(SkyMaterial {
             colors: SkyColors::default(),

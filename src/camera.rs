@@ -9,6 +9,7 @@ use bevy::{
 
 use crate::{
     boat::Boat,
+    debug::is_pointer_on_panel,
     island::{Ground, IslandLoader},
     ocean,
     quality::GraphicsQuality,
@@ -142,7 +143,10 @@ pub struct OrbitCameraPlugin;
 impl Plugin for OrbitCameraPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, spawn)
-            .add_systems(Update, (toggle_free, orbit, fly).chain())
+            .add_systems(
+                Update,
+                (toggle_free, orbit.run_if(not(is_pointer_on_panel)), fly).chain(),
+            )
             .add_systems(PostUpdate, follow_boat.before(TransformSystems::Propagate));
     }
 }
