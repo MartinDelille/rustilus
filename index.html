@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Rustilus</title>
-    <link data-trunk rel="rust" data-wasm-opt="z" />
+    <link data-trunk rel="rust" data-wasm-opt="z" data-initializer="loading.js" />
     <style>
       html,
       body {
@@ -17,7 +17,70 @@
         display: block;
         outline: none;
       }
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 24px;
+        text-align: center;
+        font-family: system-ui, sans-serif;
+        color: white;
+        background: #0f4c6b;
+      }
+      #loading h1,
+      #loading p {
+        margin: 0;
+      }
+      #loading-step {
+        font-size: 1.2rem;
+      }
+      #loading-detail {
+        min-height: 1.5em;
+        opacity: 0.8;
+        font-variant-numeric: tabular-nums;
+      }
+      #loading-track {
+        width: min(320px, 80%);
+        height: 8px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: rgb(255 255 255 / 25%);
+      }
+      #loading-bar {
+        height: 100%;
+        background: white;
+        transform: scaleX(0);
+        transform-origin: left;
+      }
+      /* Only `transform` changes, so the bar can move while the page is busy. */
+      .starting #loading-bar {
+        width: 30%;
+        animation: slide 1.4s ease-in-out infinite alternate;
+      }
+      .failed #loading-track {
+        display: none;
+      }
+      @keyframes slide {
+        from {
+          transform: translateX(0);
+        }
+        to {
+          transform: translateX(233%);
+        }
+      }
     </style>
   </head>
-  <body></body>
+  <body>
+    <div id="loading" role="status">
+      <h1>Rustilus</h1>
+      <p id="loading-step">Downloading the game</p>
+      <div id="loading-track"><div id="loading-bar"></div></div>
+      <p id="loading-detail"></p>
+      <noscript>The game needs JavaScript.</noscript>
+    </div>
+  </body>
 </html>

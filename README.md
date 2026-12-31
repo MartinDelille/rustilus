@@ -80,6 +80,7 @@ The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 | `src/camera.rs`, `src/hud.rs` | Orbit camera and free camera, text panel and force arrows |
 | `src/touch.rs` | Buttons and camera gestures for touch screens |
 | `src/compass.rs` | Ball compass |
+| `index.html`, `loading.js` | Web page and its loading screen |
 | `src/shaders/` | Water and sky shaders, stored inside the program |
 
 ## Deployment

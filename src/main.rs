@@ -18,11 +18,29 @@ fn main() {
     if !cfg!(target_arch = "wasm32") {
         app.add_systems(Update, quit);
     }
+    #[cfg(target_arch = "wasm32")]
+    app.add_systems(Update, hide_loading_screen);
     app.run();
 }
 
 fn quit(keys: Res<ButtonInput<KeyCode>>, mut exit: MessageWriter<AppExit>) {
     if keys.just_pressed(KeyCode::Escape) {
         exit.write(AppExit::Success);
+    }
+}
+
+/// Removes the loading screen of `index.html` when the game is visible. The
+/// first images are slow and incomplete, because the browser compiles the
+/// shaders.
+#[cfg(target_arch = "wasm32")]
+fn hide_loading_screen(mut frames: Local<u32>) {
+    const HIDDEN_FRAMES: u32 = 10;
+
+    *frames = frames.saturating_add(1);
+    if *frames == HIDDEN_FRAMES
+        && let Some(document) = web_sys::window().and_then(|window| window.document())
+        && let Some(screen) = document.get_element_by_id("loading")
+    {
+        screen.remove();
     }
 }
