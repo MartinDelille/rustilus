@@ -12,19 +12,19 @@ cargo run --release
 
 ## Controls
 
-| Input | Action |
-|---|---|
-| Left / Right | Move the tiller. The bow turns to the opposite side. |
-| Up / Down | Ease the sheet, or pull it in |
-| Q / E | Turn the wind |
-| Left mouse button and drag | Turn the camera |
-| Mouse wheel | Zoom |
-| F | Free the camera, or bring it back to the boat |
-| W / A / S / D | Move the free camera in the direction of the view. Hold Shift to go faster. |
-| F1 | Show or hide the force arrows |
-| F3 | Open or close the debug panel |
-| R | Put the boat back at its start |
-| Escape | Quit the game (not on the web) |
+| Input                      | Action                                                                      |
+| -------------------------- | --------------------------------------------------------------------------- |
+| Left / Right               | Move the tiller. The bow turns to the opposite side.                        |
+| Up / Down                  | Ease the sheet, or pull it in                                               |
+| Q / E                      | Turn the wind                                                               |
+| Left mouse button and drag | Turn the camera                                                             |
+| Mouse wheel                | Zoom                                                                        |
+| F                          | Free the camera, or bring it back to the boat                               |
+| W / A / S / D              | Move the free camera in the direction of the view. Hold Shift to go faster. |
+| F1                         | Show or hide the force arrows                                               |
+| F3                         | Open or close the debug panel                                               |
+| R                          | Put the boat back at its start                                              |
+| Escape                     | Quit the game (not on the web)                                              |
 
 On a touch screen, buttons replace the list of keys. They move the tiller and the sheet, turn the wind, and put the boat back at its start. Drag one finger to turn the camera, and pinch with two fingers to zoom. On a computer with a touch screen, the buttons appear at the first touch.
 
@@ -71,9 +71,9 @@ cargo test
 
 `tests/sailing.rs` runs the full simulation without a window.
 
-## Git hook
+## Git hooks
 
-A hook refuses to push fixup commits to `main`. To install it, install [pre-commit](https://pre-commit.com), then run this command once:
+One hook formats the Markdown files at each commit. Another hook refuses to push fixup commits to `main`. To install them, install [pre-commit](https://pre-commit.com), then run this command once:
 
 ```sh
 pre-commit install
@@ -83,26 +83,26 @@ pre-commit install
 
 The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 
-| Path | Content |
-|---|---|
-| `src/waves.rs` | Wave formula, shared with the water shader |
-| `src/physics.rs` | Physics engine setup and order of the simulation steps |
-| `src/buoyancy.rs` | Points of a body that the water pushes up |
-| `src/boat/` | Controls, forces, shapes and sail cloth of the boat |
-| `src/boat/tuning.rs` | All the numbers that decide how the boat sails |
-| `src/buoy.rs`, `src/wind.rs` | Anchored buoy, wind |
-| `src/island.rs` | Generated islands: positions, terrain, collider and model |
-| `src/sea_bed.rs` | Texture with the height of the ground around the boat, for the water shader |
-| `src/wake.rs` | Foam around the hull and behind the boat |
-| `src/ocean.rs`, `src/sky.rs` | Water surface, sky and sun |
-| `src/save.rs` | Saves the state of the game and restores it |
-| `src/camera.rs`, `src/hud.rs` | Orbit camera and free camera, text panel and force arrows |
-| `src/quality.rs` | Simpler graphics for phones, and a 3D resolution that follows the frame rate |
-| `src/debug/` | Debug panel: switches for parts of the game, and time of each part of a frame |
-| `src/touch.rs` | Buttons and camera gestures for touch screens |
-| `src/compass.rs` | Ball compass |
-| `index.html`, `loading.js` | Web page and its loading screen |
-| `src/shaders/` | Water and sky shaders, stored inside the program |
+| Path                          | Content                                                                       |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| `src/waves.rs`                | Wave formula, shared with the water shader                                    |
+| `src/physics.rs`              | Physics engine setup and order of the simulation steps                        |
+| `src/buoyancy.rs`             | Points of a body that the water pushes up                                     |
+| `src/boat/`                   | Controls, forces, shapes and sail cloth of the boat                           |
+| `src/boat/tuning.rs`          | All the numbers that decide how the boat sails                                |
+| `src/buoy.rs`, `src/wind.rs`  | Anchored buoy, wind                                                           |
+| `src/island.rs`               | Generated islands: positions, terrain, collider and model                     |
+| `src/sea_bed.rs`              | Texture with the height of the ground around the boat, for the water shader   |
+| `src/wake.rs`                 | Foam around the hull and behind the boat                                      |
+| `src/ocean.rs`, `src/sky.rs`  | Water surface, sky and sun                                                    |
+| `src/save.rs`                 | Saves the state of the game and restores it                                   |
+| `src/camera.rs`, `src/hud.rs` | Orbit camera and free camera, text panel and force arrows                     |
+| `src/quality.rs`              | Simpler graphics for phones, and a 3D resolution that follows the frame rate  |
+| `src/debug/`                  | Debug panel: switches for parts of the game, and time of each part of a frame |
+| `src/touch.rs`                | Buttons and camera gestures for touch screens                                 |
+| `src/compass.rs`              | Ball compass                                                                  |
+| `index.html`, `loading.js`    | Web page and its loading screen                                               |
+| `src/shaders/`                | Water and sky shaders, stored inside the program                              |
 
 ## Deployment
 

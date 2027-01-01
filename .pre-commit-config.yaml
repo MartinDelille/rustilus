@@ -1,4 +1,5 @@
-default_install_hook_types: [pre-push]
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
 
 repos:
   - repo: local
@@ -10,3 +11,12 @@ repos:
         stages: [pre-push]
         always_run: true
         pass_filenames: false
+
+  - repo: https://github.com/executablebooks/mdformat
+    rev: 1.0.0
+    hooks:
+      - id: mdformat
+        args: [--number]
+        additional_dependencies:
+          - mdformat-gfm
+          - mdformat-frontmatter
