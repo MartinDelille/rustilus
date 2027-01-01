@@ -20,6 +20,7 @@ CI runs these static checks on each pull request:
 cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
+pre-commit run --all-files
 ```
 
 ## Commits
