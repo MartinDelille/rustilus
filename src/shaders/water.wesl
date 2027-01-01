@@ -2,7 +2,7 @@ import bevy_pbr::render::mesh_view_bindings::view;
 import bevy_pbr::render::mesh_functions::{get_world_from_local, mesh_position_local_to_world};
 import bevy_pbr::render::forward_io::{Vertex, decompress_vertex};
 import bevy_pbr::render::view_transformations::position_world_to_clip;
-import super::sky_color::{SkyColors, sky_gradient};
+import super::sky_color::{SkyColors, sky_gradient, sun_disc};
 import super::waves::{WaveSettings, SEA_BED, FOAM_COLOR, WAVE_COUNT, wave_offset, wave_normal, ground_height, shore_foam, foam_pattern, smooth_noise};
 
 // Two layers of ripples. Their sizes have no simple ratio and the second layer
@@ -24,6 +24,11 @@ const CREST_SHADOW = vec3<f32>(0.55, 0.72, 0.82);
 
 // How fast the water hides the sand, per meter of depth.
 const SAND_FADE = 0.9;
+
+// How much the water bends the light.
+const REFRACTION = 1.33;
+// Brightness of the foam that hides the sun from a camera under water.
+const FOAM_FROM_BELOW = 0.75;
 
 // Same value as `POINTS` in `wake.rs`.
 const WAKE_POINTS = 32;
@@ -48,6 +53,7 @@ struct WaterSettings {
     sand_color: vec4<f32>,
     // Distances from the camera at which the haze starts and ends.
     haze: vec4<f32>,
+    haze_color: vec4<f32>,
 }
 
 @group(3) @binding(0) var<uniform> settings: WaterSettings;
@@ -161,16 +167,27 @@ fn boat_foam(point: vec2<f32>, rest: vec2<f32>, camera_distance: f32) -> f32 {
     return smoothstep(0.88 - amount, 1.12 - amount, pattern) * smoothstep(0.0, 0.2, amount);
 }
 
+// Color of the surface for a camera under water. Overhead, the sky is visible
+// through the water. Farther away, the surface reflects the deep water.
+fn color_from_below(V: vec3<f32>, N: vec3<f32>) -> vec3<f32> {
+    // Zero when all the light is reflected.
+    let to_sky = refract(-V, -N, REFRACTION);
+    let reflected = pow(1.0 - clamp(dot(to_sky, N), 0.0, 1.0), 5.0);
+    let light = sky_gradient(sky, to_sky) + sun_disc(sky, to_sky);
+    return mix(light * mix(settings.shallow_color.rgb, vec3<f32>(1.0), 0.6), settings.deep_color.rgb, reflected);
+}
+
 @fragment
-fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
+fn fragment(in: WaterVertex, @builtin(front_facing) is_from_above: bool) -> @location(0) vec4<f32> {
     let to_camera = view.world_position - in.world_position;
     let camera_distance = length(to_camera);
     let V = to_camera / camera_distance;
 
-    // The water blends into the sky at the horizon.
+    // The water blends into the sky at the horizon, or into the water around the
+    // camera.
     let haze = smoothstep(settings.haze.x, settings.haze.y, camera_distance);
     if haze >= 1.0 {
-        return vec4<f32>(sky.horizon.rgb, 1.0);
+        return vec4<f32>(settings.haze_color.rgb, 1.0);
     }
 
     // Ripples fade with distance, because they would flicker there.
@@ -180,6 +197,15 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
     }
     let rest_ground = ground_height(waves, sea_bed_texture, sea_bed_sampler, in.rest);
     let N = normalize(wave_normal(waves, in.rest, waves.view.w, rest_ground, camera_distance) + vec3<f32>(ripple.x, 0.0, ripple.y));
+
+    if !is_from_above {
+        let foam = max(
+            boat_foam(in.world_position.xz, in.rest, camera_distance),
+            crest_foam(in.world_position.y, in.rest, camera_distance),
+        );
+        let color = mix(color_from_below(V, N), FOAM_COLOR * FOAM_FROM_BELOW, foam);
+        return vec4<f32>(mix(color, settings.haze_color.rgb, haze), 1.0);
+    }
 
     var R = reflect(-V, N);
     R.y = abs(R.y);
@@ -211,6 +237,6 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
     color = mix(color, crest_color, crest_foam(in.world_position.y, in.rest, camera_distance));
     color = mix(color, FOAM_COLOR, foam);
 
-    color = mix(color, sky.horizon.rgb, haze);
+    color = mix(color, settings.haze_color.rgb, haze);
     return vec4<f32>(color, 1.0);
 }

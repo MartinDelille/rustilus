@@ -39,11 +39,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         }
         let dry = smoothstep(0.05, 0.35, ground - wet_height);
         let camera_distance = distance(view.world_position, in.world_position.xyz);
-        foam = shore_foam(point, max(ground - water, 0.0), time, camera_distance);
+        foam = shore_foam(point, ground - water, time, camera_distance);
 
         let color = pbr_input.material.base_color.rgb * mix(WET_COLOR, 1.0, dry);
         pbr_input.material.base_color = vec4<f32>(color, 1.0);
-        pbr_input.material.perceptual_roughness = mix(0.45, 1.0, dry);
+        // Only wet ground in the air shines.
+        let submerged = smoothstep(0.0, 0.3, water - ground);
+        pbr_input.material.perceptual_roughness = mix(0.45, 1.0, max(dry, submerged));
     }
 
     var out: FragmentOutput;

@@ -11,6 +11,8 @@ const CLOUD_DISTANCE = 0.04;
 @group(3) @binding(0) var<uniform> colors: SkyColors;
 @group(3) @binding(1) var cloud_texture: texture_2d<f32>;
 @group(3) @binding(2) var cloud_sampler: sampler;
+// Color of the water around the camera. w is 1 under water and 0 above.
+@group(3) @binding(3) var<uniform> water: vec4<f32>;
 
 struct SkyVertex {
     @builtin(position) position: vec4<f32>,
@@ -30,6 +32,9 @@ fn vertex(in: Vertex) -> SkyVertex {
 
 @fragment
 fn fragment(in: SkyVertex) -> @location(0) vec4<f32> {
+    if water.w > 0.0 {
+        return vec4<f32>(water.rgb, 1.0);
+    }
     let direction = normalize(in.direction);
     let plane = direction.xz / max(direction.y, 0.001);
     let shift = globals.time * CLOUD_SPEED;

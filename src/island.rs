@@ -7,17 +7,22 @@
 use avian3d::prelude::*;
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
+    camera::visibility::VisibilitySystems,
     ecs::system::SystemParam,
+    light::NotShadowCaster,
     mesh::PrimitiveTopology,
     pbr::{ExtendedMaterial, MaterialExtension},
     platform::collections::HashSet,
     prelude::*,
     render::render_resource::AsBindGroup,
     shader::ShaderRef,
+    transform::TransformSystems,
 };
 use fastnoise_lite::{FastNoiseLite, FractalType, NoiseType};
 
 use crate::{
+    boat::Boat,
+    camera::{OrbitCamera, Underwater, follow_boat},
     ocean::{self, WaveSettings},
     physics::SimulationSet,
     sea_bed::SeaBedMap,
@@ -62,6 +67,13 @@ const CLIFF_SLOPE: f32 = 1.8;
 const BEACH_PEAKS: (f32, f32) = (5.0, 11.0);
 /// Size of the terrain cells, in meters.
 const TERRAIN_CELL_SIZE: f32 = 3.5;
+/// Distance from the camera to the edge of the flat sea bed. The water hides the
+/// edge.
+const SEA_BED_HALF_SIZE: f32 = 200.0;
+/// The flat sea bed is this far below the terrain of the islands, so that only
+/// one of them is visible.
+const SEA_BED_GAP: f32 = 0.05;
+const SAND_COLOR: Color = Color::srgb(0.85, 0.76, 0.52);
 /// Small islands have smaller terrain cells.
 const MIN_TERRAIN_CELLS: usize = 24;
 
@@ -413,7 +425,18 @@ impl Plugin for IslandModelPlugin {
         app.add_plugins(MaterialPlugin::<IslandMaterial>::default())
             .init_resource::<SharedMaterial>()
             .add_observer(add_model)
-            .add_systems(Update, show_hidden_ground.run_if(resource_changed::<Sea>))
+            .add_systems(Startup, spawn_sea_bed)
+            .add_systems(
+                PostUpdate,
+                (
+                    show_hidden_ground
+                        .run_if(resource_changed::<Sea>.or_else(resource_changed::<Underwater>)),
+                    move_sea_bed,
+                )
+                    .after(follow_boat)
+                    .before(VisibilitySystems::VisibilityPropagate)
+                    .before(TransformSystems::Propagate),
+            )
             .add_systems(PostUpdate, update_shores.after(ocean::update_waves));
     }
 }
@@ -483,6 +506,7 @@ fn add_model(
     islands: Query<&Island>,
     material: Res<SharedMaterial>,
     sea: Res<Sea>,
+    underwater: Res<Underwater>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
@@ -496,24 +520,62 @@ fn add_model(
             HiddenGround,
             Mesh3d(meshes.add(terrain_mesh(island, true))),
             MeshMaterial3d(material.0.clone()),
-            hidden_ground_visibility(&sea),
+            hidden_ground_visibility(&sea, &underwater),
         )],
     ));
 }
 
-fn hidden_ground_visibility(sea: &Sea) -> Visibility {
-    if sea.highest_crest() > UNCOVERING_CREST {
+fn hidden_ground_visibility(sea: &Sea, underwater: &Underwater) -> Visibility {
+    if underwater.0 || sea.highest_crest() > UNCOVERING_CREST {
         Visibility::Inherited
     } else {
         Visibility::Hidden
     }
 }
 
-/// Draws the hidden ground only when the sea can uncover it.
-fn show_hidden_ground(sea: Res<Sea>, mut grounds: Query<&mut Visibility, With<HiddenGround>>) {
+/// Draws the hidden ground only when the sea can uncover it, or when the camera
+/// is under water.
+fn show_hidden_ground(
+    sea: Res<Sea>,
+    underwater: Res<Underwater>,
+    mut grounds: Query<&mut Visibility, With<HiddenGround>>,
+) {
     for mut visibility in &mut grounds {
-        visibility.set_if_neq(hidden_ground_visibility(&sea));
+        visibility.set_if_neq(hidden_ground_visibility(&sea, &underwater));
     }
+}
+
+/// The flat sand between the islands.
+#[derive(Component)]
+struct SeaBed;
+
+fn spawn_sea_bed(
+    mut commands: Commands,
+    material: Res<SharedMaterial>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let plane = Plane3d::new(Vec3::Y, Vec2::splat(SEA_BED_HALF_SIZE)).mesh();
+    let mesh = plane.build();
+    let colors = vec![SAND_COLOR.to_linear().to_f32_array(); mesh.count_vertices()];
+    commands.spawn((
+        Name::new("Sea bed"),
+        SeaBed,
+        HiddenGround,
+        Mesh3d(meshes.add(mesh.with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors))),
+        MeshMaterial3d(material.0.clone()),
+        Visibility::Hidden,
+        NotShadowCaster,
+    ));
+}
+
+/// Keeps the sea bed below the camera.
+fn move_sea_bed(
+    camera: Single<&OrbitCamera>,
+    boat: Single<&Transform, (With<Boat>, Without<SeaBed>)>,
+    mut sea_bed: Single<&mut Transform, With<SeaBed>>,
+) {
+    let center = camera.detail_center(boat.translation);
+    sea_bed.translation = center.with_y(SEA_BED - SEA_BED_GAP);
 }
 
 /// The ground that the water always hides in a normal sea, or the other ground.
@@ -550,7 +612,7 @@ fn ground_color([a, b, c]: [Vec3; 3]) -> Color {
     if height > ROCK_HEIGHT || flatness < GRASS_FLATNESS {
         Color::srgb(0.48, 0.45, 0.42)
     } else if height < SAND_HEIGHT {
-        Color::srgb(0.85, 0.76, 0.52)
+        SAND_COLOR
     } else {
         Color::srgb(0.33, 0.52, 0.22)
     }
@@ -608,7 +670,8 @@ mod tests {
     #[test]
     fn the_hidden_ground_is_visible_when_the_sea_can_uncover_it() {
         for sea in SeaState::ALL.map(Sea::new) {
-            let is_hidden = hidden_ground_visibility(&sea) == Visibility::Hidden;
+            let is_hidden =
+                hidden_ground_visibility(&sea, &Underwater(false)) == Visibility::Hidden;
             let trough = sea.deepest_trough(HIDDEN_GROUND);
             assert!(!is_hidden || trough < -HIDDEN_GROUND, "{:?}", sea.state);
         }
@@ -616,7 +679,10 @@ mod tests {
             (SeaState::Moderate, Visibility::Hidden),
             (SeaState::Tempest, Visibility::Inherited),
         ] {
-            assert_eq!(hidden_ground_visibility(&Sea::new(state)), expected);
+            assert_eq!(
+                hidden_ground_visibility(&Sea::new(state), &Underwater(false)),
+                expected
+            );
         }
 
         for island in islands(1) {

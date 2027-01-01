@@ -14,7 +14,13 @@ use bevy::{
 };
 use fastnoise_lite::FastNoiseLite;
 
-use crate::{debug::Switch, noise::TileableNoise, quality::GraphicsQuality};
+use crate::{
+    camera::{OrbitCamera, Underwater, follow_boat},
+    debug::Switch,
+    noise::TileableNoise,
+    ocean,
+    quality::GraphicsQuality,
+};
 
 const SHADER: &str = "embedded://rustilus/shaders/sky.wesl";
 
@@ -60,6 +66,10 @@ struct SkyMaterial {
     #[texture(1)]
     #[sampler(2)]
     clouds: Handle<Image>,
+    /// Color of the water that hides the sky from a camera under the surface. The
+    /// last value is 1 under water and 0 above.
+    #[uniform(3)]
+    water: Vec4,
 }
 
 impl Material for SkyMaterial {
@@ -103,7 +113,13 @@ impl Plugin for SkyPlugin {
                 brightness: 900.0,
                 ..default()
             })
-            .add_systems(Startup, spawn);
+            .add_systems(Startup, spawn)
+            .add_systems(
+                PostUpdate,
+                hide_under_water
+                    .after(follow_boat)
+                    .run_if(resource_changed::<Underwater>),
+            );
     }
 }
 
@@ -128,6 +144,7 @@ fn spawn(
         MeshMaterial3d(materials.add(SkyMaterial {
             colors: SkyColors::default(),
             clouds: images.add(clouds),
+            water: Vec4::ZERO,
         })),
         NoFrustumCulling,
         NotShadowCaster,
@@ -141,6 +158,18 @@ fn spawn(
         },
         Transform::default().looking_to(-SUN_DIRECTION, Vec3::Y),
     ));
+}
+
+/// Fills the sky with the color of the water while the camera is under the surface.
+fn hide_under_water(
+    underwater: Res<Underwater>,
+    camera: Single<&OrbitCamera>,
+    mut materials: ResMut<Assets<SkyMaterial>>,
+) {
+    let color = ocean::haze(&camera, &underwater).color.to_linear();
+    for (_, material) in materials.iter_mut() {
+        material.water = color.to_vec3().extend(f32::from(underwater.0));
+    }
 }
 
 fn cloud_noise() -> FastNoiseLite {

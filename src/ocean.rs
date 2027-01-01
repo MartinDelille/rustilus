@@ -8,9 +8,12 @@ use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
     light::NotShadowCaster,
-    mesh::{Indices, PrimitiveTopology},
+    mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
-    render::render_resource::{AsBindGroup, ShaderType},
+    render::render_resource::{
+        AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    },
     shader::{ShaderRef, load_shader_library},
     transform::TransformSystems,
 };
@@ -18,7 +21,7 @@ use fastnoise_lite::FastNoiseLite;
 
 use crate::{
     boat::Boat,
-    camera::OrbitCamera,
+    camera::{OrbitCamera, Underwater},
     debug::Switch,
     noise::TileableNoise,
     quality::GraphicsQuality,
@@ -48,6 +51,13 @@ const REFERENCE_CAMERA_DISTANCE: f32 = 15.0;
 pub const MAX_HAZE_DISTANCE: f32 = 1500.0;
 /// Distance at which the haze starts, relative to its end.
 const HAZE_START: f32 = 0.2;
+/// Color of the water around a camera that is under the surface.
+const UNDERWATER_COLOR: Color = Color::srgb(0.05, 0.42, 0.52);
+/// Distance at which nothing is visible under water.
+const UNDERWATER_VIEW: f32 = 90.0;
+/// The same distance for a camera that is far from the boat, relative to the
+/// distance of the boat. The boat stays visible, and the edge of the sea bed is hidden.
+const UNDERWATER_BOAT_VIEW: f32 = 1.6;
 
 /// The waves for the shaders. The layout matches `WaveSettings` in `waves.wesl`.
 #[derive(Resource, Debug, Clone, Copy, ShaderType)]
@@ -94,6 +104,7 @@ struct WaterSettings {
     sand_color: Vec4,
     /// Distances from the camera at which the haze starts and ends.
     haze: Vec4,
+    haze_color: Vec4,
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone)]
@@ -129,6 +140,17 @@ impl Material for WaterMaterial {
 
     fn enable_shadows() -> bool {
         false
+    }
+
+    fn specialize(
+        _pipeline: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &MeshVertexBufferLayoutRef,
+        _key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        // The free camera can look at the surface from below.
+        descriptor.primitive.cull_mode = None;
+        Ok(())
     }
 }
 
@@ -178,6 +200,7 @@ fn spawn(
                 lagoon_color: Color::srgb(0.18, 0.78, 0.74).to_linear().to_vec4(),
                 sand_color: Color::srgb(0.72, 0.70, 0.52).to_linear().to_vec4(),
                 haze: Vec4::ZERO,
+                haze_color: Vec4::ZERO,
             },
             sky: SkyColors::default(),
             ripples: images.add(ripples),
@@ -195,11 +218,32 @@ fn grid_scale(camera: &OrbitCamera) -> f32 {
     (camera.view_distance() / REFERENCE_CAMERA_DISTANCE).max(1.0)
 }
 
-/// Distances from the camera at which the haze starts and ends. The water and
-/// the islands use the same values. The haze ends before the edge of the grid.
-pub fn haze_range(camera: &OrbitCamera) -> (f32, f32) {
+/// What hides the far objects: the haze of the air, or the water around the camera.
+#[derive(Debug, Clone, Copy)]
+pub struct Haze {
+    pub color: Color,
+    /// Distances from the camera at which the haze starts and ends.
+    pub start: f32,
+    pub end: f32,
+}
+
+/// The water, the islands and the sky use the same haze. It ends before the edge
+/// of the grid.
+pub fn haze(camera: &OrbitCamera, underwater: &Underwater) -> Haze {
+    if underwater.0 {
+        let to_boat = camera.free.map_or(camera.distance, |_| 0.0);
+        return Haze {
+            color: UNDERWATER_COLOR,
+            start: 0.0,
+            end: UNDERWATER_VIEW.max(UNDERWATER_BOAT_VIEW * to_boat),
+        };
+    }
     let end = (HALF_SIZE * grid_scale(camera)).min(MAX_HAZE_DISTANCE);
-    (end * HAZE_START, end)
+    Haze {
+        color: SkyColors::default().horizon(),
+        start: end * HAZE_START,
+        end,
+    }
 }
 
 /// Prepares the waves of this frame for the shaders.
@@ -240,6 +284,7 @@ fn follow_boat(
     ocean: Single<(&mut Transform, &MeshMaterial3d<WaterMaterial>), (With<Ocean>, Without<Boat>)>,
     waves: Res<WaveSettings>,
     wake: Res<WakeSettings>,
+    underwater: Res<Underwater>,
     mut materials: ResMut<Assets<WaterMaterial>>,
 ) {
     let (mut transform, material) = ocean.into_inner();
@@ -248,8 +293,9 @@ fn follow_boat(
     transform.scale = Vec3::new(scale, 1.0, scale);
 
     if let Some(mut material) = materials.get_mut(&material.0) {
-        let (start, end) = haze_range(&camera);
-        material.settings.haze = Vec4::new(start, end, 0.0, 0.0);
+        let haze = haze(&camera, &underwater);
+        material.settings.haze = Vec4::new(haze.start, haze.end, 0.0, 0.0);
+        material.settings.haze_color = haze.color.to_linear().to_vec4();
         material.waves = *waves;
         material.wake = *wake;
     }

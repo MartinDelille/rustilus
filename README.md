@@ -12,19 +12,19 @@ cargo run --release
 
 ## Controls
 
-| Input                      | Action                                                                      |
-| -------------------------- | --------------------------------------------------------------------------- |
-| Left / Right               | Move the tiller. The bow turns to the opposite side.                        |
-| Up / Down                  | Ease the sheet, or pull it in                                               |
-| Q / E                      | Turn the wind                                                               |
-| Left mouse button and drag | Turn the camera                                                             |
-| Mouse wheel                | Zoom                                                                        |
-| F                          | Free the camera, or bring it back to the boat                               |
-| W / A / S / D              | Move the free camera in the direction of the view. Hold Shift to go faster. |
-| F1                         | Show or hide the force arrows                                               |
-| F3                         | Open or close the debug panel                                               |
-| R                          | Put the boat back at its start                                              |
-| Escape                     | Quit the game (not on the web)                                              |
+| Input                      | Action                                                                                        |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| Left / Right               | Move the tiller. The bow turns to the opposite side.                                          |
+| Up / Down                  | Ease the sheet, or pull it in                                                                 |
+| Q / E                      | Turn the wind                                                                                 |
+| Left mouse button and drag | Turn the camera. Drag up to look at the boat from under the water.                            |
+| Mouse wheel                | Zoom                                                                                          |
+| F                          | Free the camera, or bring it back to the boat                                                 |
+| W / A / S / D              | Move the free camera in the direction of the view, also under water. Hold Shift to go faster. |
+| F1                         | Show or hide the force arrows                                                                 |
+| F3                         | Open or close the debug panel                                                                 |
+| R                          | Put the boat back at its start                                                                |
+| Escape                     | Quit the game (not on the web)                                                                |
 
 On a touch screen, buttons replace the list of keys. They move the tiller and the sheet, turn the wind, and put the boat back at its start. Drag one finger to turn the camera, and pinch with two fingers to zoom. On a computer with a touch screen, the buttons appear at the first touch.
 
