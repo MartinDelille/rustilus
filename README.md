@@ -73,7 +73,7 @@ cargo test
 
 ## Git hooks
 
-One hook formats the Markdown files at each commit. Another hook refuses to push fixup commits to `main`. To install them, install [pre-commit](https://pre-commit.com), then run this command once:
+One hook formats the Markdown files at each commit. Another hook refuses a commit message that names Claude as a co-author. A third hook refuses to push fixup commits to `main`. To install them, install [pre-commit](https://pre-commit.com), then run this command once:
 
 ```sh
 pre-commit install

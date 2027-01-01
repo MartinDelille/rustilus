@@ -32,6 +32,7 @@ pre-commit run --all-files
 - Start the title with an imperative verb and a capital letter, without a prefix such as `feat:` and without a final period. Keep it near 50 characters.
 - After an empty line, write one or two short paragraphs, wrapped at 72 characters. Say what changes for the player or the developer, and why. Do not list the files or repeat the diff.
 - Use plain English, simple tenses and no bullet lists.
+- Do not add a `Co-Authored-By: Claude` line. A commit-msg hook refuses it.
 - Do not use the word "wip". If a commit message since `main` contains it, the CI web build fails.
 
 ## Architecture
