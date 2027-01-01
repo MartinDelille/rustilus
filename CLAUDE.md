@@ -25,6 +25,8 @@ cargo test --locked
 ## Commits
 
 - Commit after each modification, without waiting for the user to ask. Run the static checks first. Push only when the user asks.
+- If a change corrects or adjusts a commit that is not on `origin/main` yet, commit it with `git commit --fixup=<commit>`. If the message of that commit is then wrong, write the title `amend! <old title>` instead, then an empty line, then the complete new message. Use a normal commit only for a new subject.
+- Before you push to `main`, squash the fixup commits with `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash origin/main`. A pre-push hook (`.pre-commit-config.yaml`) refuses them on `main`. If the hook is not installed, run `pre-commit install`.
 - Put unrelated changes in separate commits, and do not include changes that the user made for another purpose.
 - Start the title with an imperative verb and a capital letter, without a prefix such as `feat:` and without a final period. Keep it near 50 characters.
 - After an empty line, write one or two short paragraphs, wrapped at 72 characters. Say what changes for the player or the developer, and why. Do not list the files or repeat the diff.

@@ -1,0 +1,12 @@
+default_install_hook_types: [pre-push]
+
+repos:
+  - repo: local
+    hooks:
+      - id: no-fixup-on-main
+        name: No fixup commits on main
+        entry: scripts/no-fixup-on-main.sh
+        language: script
+        stages: [pre-push]
+        always_run: true
+        pass_filenames: false

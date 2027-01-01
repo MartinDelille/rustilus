@@ -71,6 +71,14 @@ cargo test
 
 `tests/sailing.rs` runs the full simulation without a window.
 
+## Git hook
+
+A hook refuses to push fixup commits to `main`. To install it, install [pre-commit](https://pre-commit.com), then run this command once:
+
+```sh
+pre-commit install
+```
+
 ## Code layout
 
 The simulation and the visuals are separate plugin groups in `src/lib.rs`.
