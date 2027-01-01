@@ -34,7 +34,7 @@ The sheet is the rope that limits how far the boom swings. Pull it in to sail to
 
 The debug panel helps to find what makes the game slow. Press F3 to open it. On the web, you can also add `?debug` to the address, for example on a phone. A Debug button then opens and closes the panel on a touch screen.
 
-The first buttons change the direction and the speed of the wind. The other buttons switch parts of the game off: the simulation, the islands, the water, the sky, the shadows, the sail cloth, the compass, the status text, the smooth edges and VSync. VSync makes the game wait for the screen, so switch it off to see the real frame rate. Browsers do not allow this.
+The first buttons change the direction and the speed of the wind, and the roughness of the sea. The sea has eight states, from calm to hurricane and tsunami, and the waves need a few seconds to change. High seas are exaggerated, like in a cartoon: the crests of a tsunami are about 45 meters high, and the boat can jump from them. The waves do not change while the simulation is off. The other buttons switch parts of the game off: the simulation, the islands, the water, the sky, the shadows, the sail cloth, the compass, the status text, the smooth edges and VSync. VSync makes the game wait for the screen, so switch it off to see the real frame rate. Browsers do not allow this.
 
 The table shows the mean time of each part of a frame, in milliseconds. On the desktop, the rendering has its own thread, so its time is not part of the main thread. The second table shows each render pass. The time on the graphics card is only available with Vulkan and DirectX 12. On the web, the second table exists only with `?debug`.
 

@@ -21,6 +21,7 @@ use crate::{
     ocean::{self, WaveSettings},
     physics::SimulationSet,
     sea_bed::SeaBedMap,
+    waves::Sea,
 };
 
 /// Distance between the centers of two cells, in meters.
@@ -46,9 +47,11 @@ const HILL_NOISE: f32 = 0.25;
 /// Height of the sea bed around the islands. The keel does not reach it, even
 /// between two waves.
 pub const SEA_BED: f32 = -8.0;
-/// The model has no ground below this height, because the opaque water always
-/// hides it. The lowest wave trough is above it.
+/// The ground below this height is a separate model, because the opaque water
+/// hides it in most sea states. The lowest wave trough there is above it.
 const HIDDEN_GROUND: f32 = -2.5;
+/// Height of the crests from which the troughs can uncover the hidden ground.
+const UNCOVERING_CREST: f32 = 4.0;
 /// Heights between which the ground becomes a beach or a cliff.
 const SHORE: (f32, f32) = (-2.0, 3.0);
 /// Slope of the ground there, relative to the slope without them.
@@ -410,6 +413,7 @@ impl Plugin for IslandModelPlugin {
         app.add_plugins(MaterialPlugin::<IslandMaterial>::default())
             .init_resource::<SharedMaterial>()
             .add_observer(add_model)
+            .add_systems(Update, show_hidden_ground.run_if(resource_changed::<Sea>))
             .add_systems(PostUpdate, update_shores.after(ocean::update_waves));
     }
 }
@@ -459,6 +463,10 @@ impl FromWorld for SharedMaterial {
     }
 }
 
+/// The part of the model below [`HIDDEN_GROUND`].
+#[derive(Component)]
+struct HiddenGround;
+
 /// Gives the islands the same waves as the water.
 fn update_shores(
     waves: Res<WaveSettings>,
@@ -474,6 +482,7 @@ fn add_model(
     added: On<Add<Island>>,
     islands: Query<&Island>,
     material: Res<SharedMaterial>,
+    sea: Res<Sea>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
@@ -481,16 +490,39 @@ fn add_model(
         return;
     };
     commands.entity(added.entity).insert((
-        Mesh3d(meshes.add(terrain_mesh(island))),
+        Mesh3d(meshes.add(terrain_mesh(island, false))),
         MeshMaterial3d(material.0.clone()),
+        children![(
+            HiddenGround,
+            Mesh3d(meshes.add(terrain_mesh(island, true))),
+            MeshMaterial3d(material.0.clone()),
+            hidden_ground_visibility(&sea),
+        )],
     ));
 }
 
-fn terrain_mesh(island: &Island) -> Mesh {
+fn hidden_ground_visibility(sea: &Sea) -> Visibility {
+    if sea.highest_crest() > UNCOVERING_CREST {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    }
+}
+
+/// Draws the hidden ground only when the sea can uncover it.
+fn show_hidden_ground(sea: Res<Sea>, mut grounds: Query<&mut Visibility, With<HiddenGround>>) {
+    for mut visibility in &mut grounds {
+        visibility.set_if_neq(hidden_ground_visibility(&sea));
+    }
+}
+
+/// The ground that the water always hides in a normal sea, or the other ground.
+fn terrain_mesh(island: &Island, is_hidden: bool) -> Mesh {
     let mut positions = Vec::new();
     let mut colors = Vec::new();
-    let is_visible = |triangle: &[Vec3; 3]| triangle.iter().any(|p| p.y > HIDDEN_GROUND);
-    for triangle in island.triangles().filter(is_visible) {
+    let is_in_mesh =
+        |triangle: &[Vec3; 3]| triangle.iter().all(|p| p.y <= HIDDEN_GROUND) == is_hidden;
+    for triangle in island.triangles().filter(is_in_mesh) {
         let color = ground_color(triangle).to_linear().to_f32_array();
         positions.extend(triangle);
         colors.extend([color; 3]);
@@ -526,10 +558,8 @@ fn ground_color([a, b, c]: [Vec3; 3]) -> Color {
 
 #[cfg(test)]
 mod tests {
-    use std::f32::consts::TAU;
-
     use super::*;
-    use crate::waves::WAVES;
+    use crate::waves::SeaState;
 
     /// Some islands around the start of a world.
     fn islands(seed: u64) -> Vec<Island> {
@@ -576,17 +606,25 @@ mod tests {
     }
 
     #[test]
-    fn the_model_only_leaves_out_ground_that_the_water_hides() {
-        let lowest_trough: f32 = -WAVES
-            .iter()
-            .map(|wave| wave.steepness * wave.wavelength / TAU)
-            .sum::<f32>();
-        assert!(HIDDEN_GROUND < lowest_trough);
+    fn the_hidden_ground_is_visible_when_the_sea_can_uncover_it() {
+        for sea in SeaState::ALL.map(Sea::new) {
+            let is_hidden = hidden_ground_visibility(&sea) == Visibility::Hidden;
+            let trough = sea.deepest_trough(HIDDEN_GROUND);
+            assert!(!is_hidden || trough < -HIDDEN_GROUND, "{:?}", sea.state);
+        }
+        for (state, expected) in [
+            (SeaState::Moderate, Visibility::Hidden),
+            (SeaState::Tempest, Visibility::Inherited),
+        ] {
+            assert_eq!(hidden_ground_visibility(&Sea::new(state)), expected);
+        }
 
         for island in islands(1) {
             let all = island.triangles().count();
-            let shown = terrain_mesh(&island).count_vertices() / 3;
-            assert!(shown > 0 && shown < all, "{shown} of {all} triangles");
+            let [shown, hidden] =
+                [false, true].map(|part| terrain_mesh(&island, part).count_vertices() / 3);
+            assert!(shown > 0 && hidden > 0);
+            assert_eq!(shown + hidden, all);
         }
     }
 

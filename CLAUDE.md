@@ -62,12 +62,12 @@ The simulation runs in `FixedUpdate` at 60 steps per second, in the order of `Si
 
 ### Code that must stay in sync
 
-- `src/waves.rs` and `src/shaders/waves.wesl` contain the same wave formula, so that the boat floats on the visible surface. `ocean.rs` sends the `WAVES` constants to the shaders of the water and the islands. The length of `WAVES` (8) is also written as `WAVE_COUNT` in `waves.wesl`.
-- The search in `waves::rest_position` needs the sum of the wave steepness values to stay below 0.5.
+- `src/waves.rs` and `src/shaders/waves.wesl` contain the same wave formula, so that the boat floats on the visible surface. `ocean.rs` sends the waves of the `Sea` resource to the shaders of the water and the islands. The length of `WAVES` (10) is also written as `WAVE_COUNT` in `waves.wesl`.
+- The search in `Sea::rest_position` needs the sum of the wave steepness values to stay below 1 in each `SeaState::steepness`. The sea state changes only the steepness, because another wavelength would move all the crests far from the origin.
 - The layouts of `SkyColors`, `WaveSettings`, `WaterSettings` and `WakeSettings` in Rust must match the structs in `sky_color.wesl`, `waves.wesl` and `water.wesl`. `POINTS` in `wake.rs` has the same value as `WAKE_POINTS` in `water.wesl`.
 - `hull_foam` in `water.wesl` uses the same outline as `hull_mesh` in `src/boat/model.rs`.
 - `ocean::haze_range` gives the haze distances to the water shader and to the `DistanceFog` of the camera. The haze must end before `island::LOAD_DISTANCE`, or islands appear suddenly.
-- The waves become smaller in shallow water. `waves.rs` takes the exact ground from `island::Ground`, and the shaders take it from the texture of `sea_bed.rs`. `SEA_BED` has the same value in `island.rs` and `waves.wesl`, and `SHORE_WAVES` has the same value in `waves.rs` and `waves.wesl`.
+- The waves become smaller in shallow water. `waves.rs` takes the exact ground from `island::Ground`, and the shaders take it from the texture of `sea_bed.rs`. `SEA_BED` has the same value in `island.rs` and `waves.wesl`, and `SHORE_WAVES` and `MAX_SPEED` have the same values in `waves.rs` and `waves.wesl`. `Profile` in `waves.rs` makes the crests of high seas higher, and `waves.wesl` repeats its formula. `LONG_WAVE` has the same value in `ocean.rs` and `waves.wesl`.
 - `Island::height`, `Island::triangles` and the Avian heightfield split each terrain cell along the same diagonal. The outer index of `heights` is X.
 - `ocean::update_waves` gives the water a time that is one step late, because Avian interpolates the visible bodies between their two last steps.
 

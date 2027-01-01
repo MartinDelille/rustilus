@@ -19,6 +19,9 @@ const RIPPLE_DISTANCE = 150.0;
 // The ripples are too weak to see from this distance.
 const LAST_RIPPLES = 6.0 * RIPPLE_DISTANCE;
 
+// Color of the foam on the dark side of a crest.
+const CREST_SHADOW = vec3<f32>(0.55, 0.72, 0.82);
+
 // How fast the water hides the sand, per meter of depth.
 const SAND_FADE = 0.9;
 
@@ -128,6 +131,21 @@ fn trail_foam(point: vec2<f32>) -> f32 {
     return foam;
 }
 
+// Foam on the crests of a high sea, from 0 to 1. Lines of foam slide down the
+// back and the front of the wave.
+fn crest_foam(height: f32, rest: vec2<f32>, camera_distance: f32) -> f32 {
+    let level = height / waves.sea.z;
+    if waves.storm.y <= 0.0 || level < 0.1 {
+        return 0.0;
+    }
+    // Large bubbles, as in a drawing.
+    let detail = 1.0 - smoothstep(150.0, 500.0, camera_distance);
+    let pattern = mix(0.5, foam_pattern(rest / 5.0, waves.view.w), detail);
+    // Some holes stay in the foam, also at the top.
+    let cover = 0.55 * waves.storm.y * smoothstep(0.1, 0.7, level);
+    return smoothstep(0.95 - cover, 1.05 - cover, pattern);
+}
+
 // Foam of the boat at `point` (x, z). The bubbles move with the water that rests
 // at `rest`.
 fn boat_foam(point: vec2<f32>, rest: vec2<f32>, camera_distance: f32) -> f32 {
@@ -169,7 +187,7 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
     let fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
 
     // Crests let more light through than troughs.
-    let crest = clamp(in.world_position.y * 0.25 + 0.5, 0.0, 1.0);
+    let crest = clamp(in.world_position.y * min(0.25, 0.5 / waves.sea.z) + 0.5, 0.0, 1.0);
     var body = mix(settings.deep_color.rgb, settings.shallow_color.rgb, crest);
 
     // The water is opaque, so it shows the sand under it with its own color.
@@ -187,6 +205,10 @@ fn fragment(in: WaterVertex) -> @location(0) vec4<f32> {
         shallow * shore_foam(in.world_position.xz, depth, waves.view.w, camera_distance),
         boat_foam(in.world_position.xz, in.rest, camera_distance),
     );
+    // Without shadows, a crest that is close to the camera is a white surface.
+    let light = clamp(dot(N, sun_direction), 0.0, 1.0);
+    let crest_color = FOAM_COLOR * mix(CREST_SHADOW, vec3<f32>(1.0), smoothstep(0.0, 0.5, light));
+    color = mix(color, crest_color, crest_foam(in.world_position.y, in.rest, camera_distance));
     color = mix(color, FOAM_COLOR, foam);
 
     color = mix(color, sky.horizon.rgb, haze);

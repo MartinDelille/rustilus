@@ -10,6 +10,7 @@ use rustilus::{
     buoy::{Anchor, Buoy},
     island::{self, Island},
     physics::STEPS_PER_SECOND,
+    waves::{Sea, SeaState},
     wind::Wind,
 };
 
@@ -159,6 +160,44 @@ fn the_buoy_stays_near_its_anchor() {
         assert!(position.0.y.abs() < 3.0, "height of {}", position.0.y);
         assert!((rotation.0 * Vec3::Y).y > 0.7, "the buoy fell over");
     }
+}
+
+/// One test per state, so that they run at the same time.
+fn sail_through(state: SeaState, highest_wave: f32) {
+    let mut simulation = Simulation::new(wind(0.0, 12.0));
+    simulation.0.world_mut().resource_mut::<Sea>().state = state;
+    for _ in 0..80 {
+        simulation.run(1.0);
+        let boat = simulation.boat();
+        let height = boat.position.y;
+        assert!(boat.position.is_finite());
+        // The boat can jump from a crest.
+        assert!(height > -12.0, "height of {height}");
+        assert!(height < highest_wave + 25.0, "height of {height}");
+        assert!(boat.heel < 90.0, "heel of {}", boat.heel);
+        let world = simulation.0.world_mut();
+        let (position, anchor) = world
+            .query_filtered::<(&Position, &Anchor), With<Buoy>>()
+            .single(world)
+            .unwrap();
+        let rope = position.0.xz().distance(anchor.point.xz());
+        assert!(rope < anchor.rope_length, "rope of {rope} m");
+    }
+}
+
+#[test]
+fn the_boat_and_the_buoy_survive_a_tempest() {
+    sail_through(SeaState::Tempest, 16.0);
+}
+
+#[test]
+fn the_boat_and_the_buoy_survive_a_hurricane() {
+    sail_through(SeaState::Hurricane, 25.0);
+}
+
+#[test]
+fn the_boat_and_the_buoy_survive_a_tsunami() {
+    sail_through(SeaState::Tsunami, 46.0);
 }
 
 fn island_positions(simulation: &mut Simulation) -> Vec<Vec2> {

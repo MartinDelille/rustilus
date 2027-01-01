@@ -25,7 +25,7 @@ use crate::{
     sea_bed::SeaBedMap,
     sky::SkyColors,
     wake::WakeSettings,
-    waves::{WAVES, Wave},
+    waves::{Sea, WAVES, Wave},
 };
 
 const SHADER: &str = "embedded://rustilus/shaders/water.wesl";
@@ -36,6 +36,10 @@ const HALF_SIZE: f32 = 600.0;
 const CENTER_DENSITY: f32 = 0.15;
 /// Distance from the boat at which the waves are flat, before scaling.
 const WAVE_DISTANCE: f32 = 150.0;
+/// Height of the highest crests when their foam appears, and when it is complete.
+const FOAMING_CRESTS: (f32, f32) = (3.0, 12.0);
+/// Longer waves are visible farther away, in proportion to their length.
+const LONG_WAVE: f32 = 53.0;
 /// Camera distance at which the grid has its original size.
 const REFERENCE_CAMERA_DISTANCE: f32 = 15.0;
 
@@ -54,21 +58,29 @@ pub struct WaveSettings {
     view: Vec4,
     /// See [`SeaBedMap::settings`].
     sea_bed: Vec4,
+    /// Scale and rate of the [`Profile`](crate::waves::Profile), height of the
+    /// highest crest, distance at which all the waves are flat.
+    sea: Vec4,
+    /// Ground above this height stays dry, amount of foam on the crests.
+    storm: Vec4,
 }
 
 impl Default for WaveSettings {
     fn default() -> Self {
-        let wave_to_vec4 = |wave: Wave| {
-            let direction = Vec2::from_angle(wave.angle);
-            Vec4::new(direction.x, direction.y, wave.steepness, wave.wavelength)
-        };
         Self {
             waves: WAVES.map(wave_to_vec4),
             // The wave distance cannot be 0.
             view: Vec4::Z,
             sea_bed: Vec4::ONE,
+            sea: Vec4::ONE,
+            storm: Vec4::ZERO,
         }
     }
+}
+
+fn wave_to_vec4(wave: Wave) -> Vec4 {
+    let direction = Vec2::from_angle(wave.angle);
+    Vec4::new(direction.x, direction.y, wave.steepness, wave.wavelength)
 }
 
 /// The layout matches `WaterSettings` in `water.wesl`.
@@ -195,6 +207,7 @@ pub(crate) fn update_waves(
     time: Res<Time<Fixed>>,
     camera: Single<&OrbitCamera>,
     boat: Single<&Transform, With<Boat>>,
+    sea: Res<Sea>,
     sea_bed: Res<SeaBedMap>,
     mut waves: ResMut<WaveSettings>,
 ) {
@@ -202,12 +215,21 @@ pub(crate) fn update_waves(
     // must use the same delay.
     let time = time.elapsed_secs() - time.timestep().as_secs_f32() + time.overstep().as_secs_f32();
     let center = camera.detail_center(boat.translation);
-    waves.view = Vec4::new(
-        center.x,
-        center.z,
-        WAVE_DISTANCE * grid_scale(&camera),
-        time,
-    );
+    waves.waves = sea.waves().map(wave_to_vec4);
+    let distance = WAVE_DISTANCE * grid_scale(&camera);
+    waves.view = Vec4::new(center.x, center.z, distance, time);
+    let longest = sea
+        .waves()
+        .iter()
+        .filter(|wave| wave.steepness > 0.0)
+        .map(|wave| wave.wavelength)
+        .fold(LONG_WAVE, f32::max);
+    let (profile, crest) = (sea.profile(), sea.highest_crest());
+    let reach = distance * longest / LONG_WAVE;
+    waves.sea = Vec4::new(profile.scale, profile.rate, crest, reach);
+    let foam = FOAMING_CRESTS.0.max(crest).min(FOAMING_CRESTS.1) - FOAMING_CRESTS.0;
+    let foam = foam / (FOAMING_CRESTS.1 - FOAMING_CRESTS.0);
+    waves.storm = Vec4::new(sea.flood_height(), foam, 0.0, 0.0);
     waves.sea_bed = sea_bed.settings();
 }
 

@@ -1,8 +1,8 @@
 //! A panel that helps to find what makes the game slow.
 //!
 //! F3 opens it, or `?debug` at the end of the address on the web. The buttons
-//! change the wind and switch parts of the game off, and the table shows the
-//! time that each part of a frame takes.
+//! change the wind and the sea, and switch parts of the game off. The table
+//! shows the time that each part of a frame takes.
 
 mod timing;
 
@@ -21,6 +21,7 @@ use crate::{
     hud::{KNOTS_PER_METER_PER_SECOND, bearing},
     island::Archipelago,
     quality::GraphicsQuality,
+    waves::Sea,
     wind::Wind,
 };
 
@@ -124,13 +125,15 @@ enum Action {
     TurnWind(f32),
     /// Adds knots.
     ChangeWindSpeed(f32),
+    CalmSea,
+    RoughenSea,
 }
 
 #[derive(Component)]
 pub(crate) struct DebugPanel;
 
 #[derive(Component)]
-struct WindText;
+struct WeatherText;
 
 #[derive(Component)]
 struct ReportText;
@@ -154,7 +157,7 @@ impl Plugin for DebugPlugin {
                 place_panel,
                 apply_switches.run_if(resource_changed::<SwitchedOff>),
                 show_switches,
-                show_wind,
+                show_weather,
                 show_report.run_if(on_real_timer(REPORT_INTERVAL)),
             )
                 .chain(),
@@ -279,7 +282,7 @@ fn open(mut commands: Commands) {
                 ..default()
             });
             controls.with_children(|panel| {
-                panel.spawn((WindText, text("")));
+                panel.spawn((WeatherText, text("")));
                 panel.spawn(row.clone()).with_children(|row| {
                     for (label, action) in [
                         ("Turn -", Action::TurnWind(-WIND_TURN)),
@@ -287,6 +290,13 @@ fn open(mut commands: Commands) {
                         ("Speed -", Action::ChangeWindSpeed(-1.0)),
                         ("Speed +", Action::ChangeWindSpeed(1.0)),
                     ] {
+                        row.spawn(button(action, label));
+                    }
+                });
+                panel.spawn(row.clone()).with_children(|row| {
+                    for (label, action) in
+                        [("Sea -", Action::CalmSea), ("Sea +", Action::RoughenSea)]
+                    {
                         row.spawn(button(action, label));
                     }
                 });
@@ -330,6 +340,7 @@ fn click(
     actions: Query<&Action>,
     mut off: ResMut<SwitchedOff>,
     mut wind: ResMut<Wind>,
+    mut sea: ResMut<Sea>,
 ) {
     match actions.get(click.entity) {
         Ok(Action::Toggle(switch)) => off.toggle(*switch),
@@ -339,6 +350,8 @@ fn click(
             let speed = wind.speed * KNOTS_PER_METER_PER_SECOND + knots;
             wind.speed = speed.clamp(WIND_SPEEDS.0, WIND_SPEEDS.1) / KNOTS_PER_METER_PER_SECOND;
         }
+        Ok(Action::CalmSea) => sea.state = sea.state.calmer(),
+        Ok(Action::RoughenSea) => sea.state = sea.state.rougher(),
         Err(_) => {}
     }
 }
@@ -418,11 +431,14 @@ fn show_switches(
     }
 }
 
-fn show_wind(wind: Res<Wind>, mut texts: Query<&mut Text, With<WindText>>) {
+fn show_weather(wind: Res<Wind>, sea: Res<Sea>, mut texts: Query<&mut Text, With<WeatherText>>) {
     for mut text in &mut texts {
         let from = bearing(-wind.velocity());
         let speed = wind.speed * KNOTS_PER_METER_PER_SECOND;
-        text.set_if_neq(Text(format!("Wind {speed:.0} kn from {from} deg")));
+        text.set_if_neq(Text(format!(
+            "Wind {speed:.0} kn from {from} deg, sea: {:?}",
+            sea.state
+        )));
     }
 }
 

@@ -33,6 +33,7 @@ impl PluginGroup for SimulationPlugins {
         PluginGroupBuilder::start::<Self>()
             .add(physics::PhysicsPlugin)
             .add(wind::WindPlugin)
+            .add(waves::WavesPlugin)
             .add(buoyancy::BuoyancyPlugin)
             .add(buoy::BuoyPlugin)
             .add(island::IslandPlugin)

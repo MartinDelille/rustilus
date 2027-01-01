@@ -14,7 +14,7 @@ use crate::{
     ocean,
     quality::GraphicsQuality,
     sky::SkyColors,
-    waves,
+    waves::Sea,
 };
 
 const RADIANS_PER_PIXEL: f32 = std::f32::consts::PI / 900.0;
@@ -23,6 +23,8 @@ const PIXELS_PER_LINE: f32 = 40.0;
 const DISTANCE_RANGE: (f32, f32) = (8.0, 120.0);
 /// Smallest height of the camera above the water and the land, in meters.
 const CLEARANCE: f32 = 1.5;
+/// The water never hides the boat above this height.
+const VISIBLE_HEIGHT: f32 = 2.0;
 /// Keeps the camera above the boat and below the vertical.
 const PITCH_RANGE: (f32, f32) = (-1.5, -0.08);
 /// How fast the camera catches up with the boat, per second.
@@ -229,6 +231,7 @@ pub(crate) fn follow_boat(
     water_time: Res<Time<Fixed>>,
     camera: Single<(&mut OrbitCamera, &mut Transform, &mut DistanceFog)>,
     boat: Single<&Transform, (With<Boat>, Without<OrbitCamera>)>,
+    sea: Res<Sea>,
     ground: Ground,
 ) {
     let (mut orbit, mut transform, mut fog) = camera.into_inner();
@@ -241,14 +244,24 @@ pub(crate) fn follow_boat(
 
     // A wave or a hill can be higher than the camera.
     let point = transform.translation.xz();
-    let water = waves::height(point, water_time.elapsed_secs(), |point| {
-        ground.height(point)
-    });
+    let water_at = |point| {
+        sea.height(point, water_time.elapsed_secs(), |point| {
+            ground.height(point)
+        })
+    };
+    let water = water_at(point);
     let surface = ground.height(point).max(water);
     transform.translation.y = transform.translation.y.max(surface + CLEARANCE);
     if orbit.free.is_some() {
         orbit.free = Some(transform.translation);
     } else {
+        // In high seas, a crest between the camera and the boat would hide the boat.
+        let target = orbit.focus + Vec3::Y * VISIBLE_HEIGHT;
+        for part in [0.4, 0.7] {
+            let water = water_at(target.lerp(transform.translation, part).xz());
+            let lowest = target.y + (water - target.y) / part;
+            transform.translation.y = transform.translation.y.max(lowest);
+        }
         transform.look_at(orbit.focus, Vec3::Y);
     }
 }

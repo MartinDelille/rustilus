@@ -6,8 +6,6 @@ import bevy_pbr::render::pbr_fragment::pbr_input_from_standard_material;
 import bevy_pbr::render::pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing};
 import super::waves::{WaveSettings, FOAM_COLOR, water_height, shore_foam};
 
-// The waves never reach the ground above this height.
-const HIGHEST_WATER = 3.0;
 // Time between two looks at the water of the past, in seconds.
 const WET_STEP = 0.7;
 const WET_STEPS = 5;
@@ -25,7 +23,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     var foam = 0.0;
     let ground = in.world_position.y;
-    if ground < HIGHEST_WATER {
+    if ground < waves.storm.x {
         let point = in.world_position.xz;
         let time = waves.view.w;
         let water = water_height(waves, sea_bed_texture, sea_bed_sampler, point, time);

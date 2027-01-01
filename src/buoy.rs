@@ -19,6 +19,10 @@ const ANGULAR_DRAG: f32 = 60.0;
 /// Torque of the wind on the flag, in newton meters per m/s of wind.
 const FLAG_TORQUE: f32 = 4.0;
 
+/// The rope follows the buoy above this height. Otherwise it holds the buoy
+/// under the crest of a huge wave.
+const HIGHEST_PULL: f32 = 3.0;
+
 /// A rope from the buoy to a fixed point on the sea bed.
 #[derive(Component, Debug)]
 pub struct Anchor {
@@ -30,7 +34,7 @@ pub struct Anchor {
 
 impl Anchor {
     fn pull(&self, position: Vec3) -> Vec3 {
-        let rope = self.point - position;
+        let rope = self.point - position.with_y(position.y.min(HIGHEST_PULL));
         let stretch = (rope.length() - self.rope_length).max(0.0);
         rope.normalize_or_zero() * stretch * self.stiffness
     }

@@ -2,14 +2,21 @@
 
 const TAU = 6.283185307;
 const GRAVITY = 9.81;
-const SEARCH_STEPS = 5;
+// Same value as in `waves.rs`.
+const MAX_SPEED = 12.0;
+// The search stops earlier when a step moves less than `SEARCH_PRECISION` meters.
+// Only the steep waves of a storm need many steps.
+const MAX_SEARCH_STEPS = 12;
+const SEARCH_PRECISION = 0.02;
 // Same value as the length of `WAVES` in `waves.rs`.
-const WAVE_COUNT = 8;
+const WAVE_COUNT = 10;
 // The search for the water height uses only the first, longest waves. It runs many
 // times per pixel, and near the shore the other waves are less than 2 cm high.
-const SEARCH_WAVE_COUNT = 5;
+const SEARCH_WAVE_COUNT = 7;
 // Same value as in `waves.rs`.
 const SHORE_WAVES = 0.3;
+// Same value as in `ocean.rs`.
+const LONG_WAVE = 53.0;
 // Same value as in `island.rs`.
 const SEA_BED = -8.0;
 
@@ -24,6 +31,11 @@ struct WaveSettings {
     view: vec4<f32>,
     // Map of the sea bed: center (x, z), length of the side, highest value.
     sea_bed: vec4<f32>,
+    // Scale and rate of `Profile` in `waves.rs`, height of the highest crest,
+    // distance at which all the waves are flat.
+    sea: vec4<f32>,
+    // Ground above this height stays dry, amount of foam on the crests.
+    storm: vec4<f32>,
 }
 
 // Size of the waves above ground at the height `ground`.
@@ -31,33 +43,40 @@ fn wave_size(ground: f32) -> f32 {
     return mix(1.0, SHORE_WAVES, clamp(1.0 - ground / SEA_BED, 0.0, 1.0));
 }
 
-// Size of the waves for the water that rests at `rest`, above ground at the height
-// `ground`. The waves are full near the boat and flat far away.
-fn wave_strength(settings: WaveSettings, rest: vec2<f32>, ground: f32) -> f32 {
-    let boat_distance = distance(rest, settings.view.xy);
-    return wave_size(ground) * (1.0 - smoothstep(0.4, 1.0, boat_distance / settings.view.z));
+// Strength of a wave at `boat_distance`. It is full near the boat and flat far
+// away. Long waves are visible farther away.
+fn wave_strength(settings: WaveSettings, wavelength: f32, boat_distance: f32) -> f32 {
+    let reach = settings.view.z * max(wavelength / LONG_WAVE, 1.0);
+    return 1.0 - smoothstep(0.4, 1.0, boat_distance / reach);
 }
 
 fn wave_phase(wave: vec4<f32>, rest: vec2<f32>, time: f32) -> f32 {
     let k = TAU / wave.w;
-    return k * (dot(wave.xy, rest) - sqrt(GRAVITY / k) * time);
+    return k * (dot(wave.xy, rest) - min(sqrt(GRAVITY / k), MAX_SPEED) * time);
 }
 
 // Movement of the water that rests at `rest`, above ground at the height `ground`.
 // Only the first `wave_count` waves move the water.
 fn wave_offset(settings: WaveSettings, rest: vec2<f32>, time: f32, ground: f32, wave_count: i32) -> vec3<f32> {
-    let strength = wave_strength(settings, rest, ground);
-    if strength <= 0.0 {
+    let boat_distance = distance(rest, settings.view.xy);
+    if boat_distance >= settings.sea.w {
         return vec3<f32>(0.0);
     }
     var offset = vec3<f32>(0.0);
     for (var i = 0; i < wave_count; i++) {
         let wave = settings.waves[i];
+        let strength = wave.z * wave_strength(settings, wave.w, boat_distance);
+        if strength <= 0.0 {
+            continue;
+        }
         let phase = wave_phase(wave, rest, time);
         let c = cos(phase);
-        offset += vec3<f32>(wave.x * c, sin(phase), wave.y * c) * wave.z * wave.w / TAU;
+        offset += vec3<f32>(wave.x * c, sin(phase), wave.y * c) * strength * wave.w / TAU;
     }
-    return offset * strength;
+    offset *= wave_size(ground);
+    // Same formula as `Profile::height`.
+    offset.y = settings.sea.x * (exp(settings.sea.y * offset.y) - 1.0);
+    return offset;
 }
 
 // Normal of the water that rests at `rest`, from the derivatives of the movement.
@@ -66,26 +85,35 @@ fn wave_offset(settings: WaveSettings, rest: vec2<f32>, time: f32, ground: f32, 
 // because they would make a moire pattern.
 fn wave_normal(settings: WaveSettings, rest: vec2<f32>, time: f32, ground: f32, camera_distance: f32) -> vec3<f32> {
     let up = vec3<f32>(0.0, 1.0, 0.0);
-    let strength = wave_strength(settings, rest, ground);
-    if strength <= 0.0 {
+    let boat_distance = distance(rest, settings.view.xy);
+    if boat_distance >= settings.sea.w {
         return up;
     }
+    let size = wave_size(ground);
+    // Height before the profile.
+    var height = 0.0;
     var tangent = vec3<f32>(1.0, 0.0, 0.0);
     var binormal = vec3<f32>(0.0, 0.0, 1.0);
     for (var i = 0; i < WAVE_COUNT; i++) {
         let wave = settings.waves[i];
         let visible = 1.0 - smoothstep(10.0, 40.0, camera_distance / wave.w);
-        if visible <= 0.0 {
+        let strength = size * visible * wave.z * wave_strength(settings, wave.w, boat_distance);
+        if strength <= 0.0 {
             continue;
         }
         let d = wave.xy;
         let phase = wave_phase(wave, rest, time);
-        let s = visible * wave.z * sin(phase);
-        let c = visible * wave.z * cos(phase);
+        let s = strength * sin(phase);
+        let c = strength * cos(phase);
+        height += s * wave.w / TAU;
         tangent += vec3<f32>(-d.x * d.x * s, d.x * c, -d.x * d.y * s);
         binormal += vec3<f32>(-d.x * d.y * s, d.y * c, -d.y * d.y * s);
     }
-    return normalize(mix(up, cross(binormal, tangent), strength));
+    // Slope of the profile.
+    let steeper = settings.sea.x * settings.sea.y * exp(settings.sea.y * height);
+    tangent.y *= steeper;
+    binormal.y *= steeper;
+    return normalize(cross(binormal, tangent));
 }
 
 // Height of the ground at `point` (x, z). The islands disappear smoothly at the
@@ -100,15 +128,19 @@ fn ground_height(settings: WaveSettings, map: texture_2d<f32>, map_sampler: samp
 // Height of the water at `point` (x, z). Same search as in `waves.rs`.
 fn water_height(settings: WaveSettings, map: texture_2d<f32>, map_sampler: sampler, point: vec2<f32>, time: f32) -> f32 {
     // The water does not move there, so the search would find 0.
-    if distance(point, settings.view.xy) >= settings.view.z {
+    if distance(point, settings.view.xy) >= settings.sea.w {
         return 0.0;
     }
     var rest = point;
     var offset = vec3<f32>(0.0);
-    for (var i = 0; i <= SEARCH_STEPS; i++) {
+    for (var i = 0; i <= MAX_SEARCH_STEPS; i++) {
         let ground = ground_height(settings, map, map_sampler, rest);
         offset = wave_offset(settings, rest, time, ground, SEARCH_WAVE_COUNT);
-        rest = point - offset.xz;
+        let next = point - offset.xz;
+        if distance(next, rest) < SEARCH_PRECISION {
+            break;
+        }
+        rest = next;
     }
     return offset.y;
 }
