@@ -100,9 +100,10 @@ The simulation and the visuals are separate plugin groups in `src/lib.rs`.
 | `src/quality.rs`              | Simpler graphics for phones, and a 3D resolution that follows the frame rate  |
 | `src/debug/`                  | Debug panel: switches for parts of the game, and time of each part of a frame |
 | `src/touch.rs`                | Buttons and camera gestures for touch screens                                 |
+| `src/underwater.rs`           | The view under water: waving image, blue colors and rays of light             |
 | `src/compass.rs`              | Ball compass                                                                  |
 | `index.html`, `loading.js`    | Web page and its loading screen                                               |
-| `src/shaders/`                | Water and sky shaders, stored inside the program                              |
+| `src/shaders/`                | Water, sky and underwater shaders, stored inside the program                  |
 
 ## Deployment
 

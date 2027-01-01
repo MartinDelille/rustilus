@@ -19,6 +19,7 @@ pub mod save;
 pub mod sea_bed;
 pub mod sky;
 pub mod touch;
+pub mod underwater;
 pub mod wake;
 pub mod waves;
 pub mod wind;
@@ -54,6 +55,7 @@ impl PluginGroup for VisualPlugins {
             .add(wake::WakePlugin)
             .add(ocean::OceanPlugin)
             .add(camera::OrbitCameraPlugin)
+            .add(underwater::UnderwaterPlugin)
             .add(compass::CompassPlugin)
             .add(buoy::BuoyModelPlugin)
             .add(island::IslandModelPlugin)

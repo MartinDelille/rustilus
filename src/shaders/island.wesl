@@ -4,7 +4,7 @@ import bevy_pbr::render::mesh_view_bindings::view;
 import bevy_pbr::render::forward_io::{VertexOutput, FragmentOutput};
 import bevy_pbr::render::pbr_fragment::pbr_input_from_standard_material;
 import bevy_pbr::render::pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing};
-import super::waves::{WaveSettings, FOAM_COLOR, water_height, shore_foam};
+import super::waves::{WaveSettings, FOAM_COLOR, water_height, shore_foam, foam_pattern};
 
 // Time between two looks at the water of the past, in seconds.
 const WET_STEP = 0.7;
@@ -12,6 +12,9 @@ const WET_STEPS = 5;
 // How fast the wet ground dries, in meters of height per second.
 const DRYING_SPEED = 0.35;
 const WET_COLOR = 0.55;
+// Extra light where the waves collect the light of the sun on the ground.
+const CAUSTICS = 2.2;
+const CAUSTICS_SIZE = 2.5;
 
 @group(3) @binding(100) var<uniform> waves: WaveSettings;
 @group(3) @binding(101) var sea_bed_texture: texture_2d<f32>;
@@ -41,10 +44,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let camera_distance = distance(view.world_position, in.world_position.xyz);
         foam = shore_foam(point, ground - water, time, camera_distance);
 
-        let color = pbr_input.material.base_color.rgb * mix(WET_COLOR, 1.0, dry);
-        pbr_input.material.base_color = vec4<f32>(color, 1.0);
         // Only wet ground in the air shines.
         let submerged = smoothstep(0.0, 0.3, water - ground);
+        // Moving lines of light. Far away, they are too small to see.
+        let detail = submerged * (1.0 - smoothstep(20.0, 70.0, camera_distance));
+        var caustics = 0.0;
+        if detail > 0.0 {
+            caustics = detail * CAUSTICS * pow(foam_pattern(point / CAUSTICS_SIZE, 1.5 * time), 5.0);
+        }
+        let color = pbr_input.material.base_color.rgb * mix(WET_COLOR, 1.0, dry) * (1.0 + caustics);
+        pbr_input.material.base_color = vec4<f32>(color, 1.0);
         pbr_input.material.perceptual_roughness = mix(0.45, 1.0, max(dry, submerged));
     }
 

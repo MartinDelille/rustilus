@@ -25,7 +25,7 @@ use crate::{
 const SHADER: &str = "embedded://rustilus/shaders/sky.wesl";
 
 /// Direction from the world to the sun.
-const SUN_DIRECTION: Vec3 = Vec3::new(0.0, 0.142, 0.99);
+pub const SUN_DIRECTION: Vec3 = Vec3::new(0.0, 0.142, 0.99);
 
 /// Colors of the sky without the clouds. The water also reflects them.
 ///
